@@ -53,6 +53,7 @@
     "@swc/core": "^1.6.13",
     "@types/node": "^20",
     "ioredis": "^5.8.2",
+    "ioredis-v6": "npm:ioredis@^6.1.1",
     "testcontainers": "^12.0.4",
     "typescript": "^5.4.5",
     "vitest": "^4.1.0",
