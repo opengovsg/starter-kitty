@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
-import { Redis } from 'ioredis'
 import { RateLimiterMemory } from 'rate-limiter-flexible'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createRateLimiter, type Logger, RateLimitExceededError } from '../index.js'
+import { IOREDIS_VERSIONS } from './ioredis-versions.js'
 
 const uniquePrefix = () => `test-${randomUUID()}`
 
@@ -17,10 +17,6 @@ const createLoggerStub = () => {
 }
 
 const defaultLogger = createLoggerStub()
-
-// A real client that never connects, so the limiter always finds Redis not
-// ready and runs on its insurance limiter.
-const createUnreadyClient = () => new Redis({ lazyConnect: true })
 
 // Operators alert on this exact message, so the tests spell it out instead
 // of importing it from the implementation.
@@ -399,7 +395,11 @@ describe('createRateLimiter', () => {
     })
   })
 
-  describe('redis path', () => {
+  describe.each(IOREDIS_VERSIONS)('redis path ($name)', ({ createClient }) => {
+    // A real client that never connects, so the limiter always finds Redis
+    // not ready and runs on its insurance limiter.
+    const createUnreadyClient = () => createClient({ lazyConnect: true })
+
     it('falls back to the insurance memory limiter when the client is not ready', async () => {
       const client = createUnreadyClient()
       const limiter = createRateLimiter({
