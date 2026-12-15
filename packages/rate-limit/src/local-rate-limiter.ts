@@ -59,10 +59,10 @@ export const createLocalRateLimiter = (options: CreateLocalRateLimiterOptions): 
     overrides: mergeConfig(LOCAL_RATE_LIMIT_DEFAULTS, options.overrides),
   })
   return {
-    check: ({ actor, resource, logger }) =>
-      limiter.check({
-        key: `resource:${resource.replaceAll('|', VERTICAL_BAR).replaceAll(':', COLON_REPLACEMENT)}:actor:${normalizeIp(actor) ?? actor}`,
-        logger,
-      }),
+    check: ({ actor, resource, logger }) => {
+      const resourceKey = resource.replaceAll('|', VERTICAL_BAR).replaceAll(':', COLON_REPLACEMENT)
+      const actorKey = normalizeIp(actor) ?? actor
+      return limiter.check({ key: `resource:${resourceKey}:actor:${actorKey}`, logger })
+    },
   }
 }

@@ -25,7 +25,8 @@ const chunkForJsonString = (stringified: string, maxBytes: number): string[] => 
   // ponytail: ASCII-heavy contexts get ~3x more chunks than strictly needed; chunk by exact cost if that matters
   const size = Math.max(2, Math.floor(maxBytes / 3))
   const chunks: string[] = []
-  for (let start = 0; start < stringified.length;) {
+  let start = 0
+  while (start < stringified.length) {
     let end = Math.min(stringified.length, start + size)
     const last = stringified.charCodeAt(end - 1)
     if (end < stringified.length && last >= 0xd800 && last <= 0xdbff) end -= 1
@@ -90,14 +91,14 @@ export const serializeContext = (
     const size = Buffer.byteLength(stringified, 'utf8')
     if (size > maxBytes) {
       const chunks = chunkForJsonString(stringified, maxBytes)
-      const emissions: ContextEmission[] = [
-        { level: 'warn', message: 'Log context is too large', context: { size } },
-        ...chunks.map((data, i): ContextEmission => ({
+      const emissions: ContextEmission[] = [{ level: 'warn', message: 'Log context is too large', context: { size } }]
+      for (const [i, data] of chunks.entries()) {
+        emissions.push({
           level: 'warn',
           message: 'Removed context',
           context: { chunk: i + 1, chunks: chunks.length, data },
-        })),
-      ]
+        })
+      }
       return { context: { logger: '[Context removed]' }, emissions }
     }
   } catch {

@@ -109,8 +109,12 @@ describe('WebhookUrlValidator.validateAsync', () => {
       lookup: vi.fn().mockRejectedValue(new Error('ENOTFOUND')),
     })
 
-    const blockedError = await blockedValidator.validateAsync('https://internal.example.com').catch(e => e)
-    const unresolvedError = await unresolvedValidator.validateAsync('https://internal.example.com').catch(e => e)
+    const blockedError = await blockedValidator
+      .validateAsync('https://internal.example.com')
+      .catch((e: unknown) => e as Error)
+    const unresolvedError = await unresolvedValidator
+      .validateAsync('https://internal.example.com')
+      .catch((e: unknown) => e as Error)
     expect(blockedError).toBeInstanceOf(WebhookUrlValidationError)
     expect(blockedError.message).not.toContain('10.1.2.3')
     expect(blockedError.message).toBe(unresolvedError.message)
