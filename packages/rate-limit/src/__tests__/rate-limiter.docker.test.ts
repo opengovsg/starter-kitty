@@ -8,6 +8,7 @@ import type { TestProject } from 'vitest/node'
 import {
   createGlobalRateLimiter,
   createLocalRateLimiter,
+  createRateLimiter,
   type Logger,
   RateLimitExceededError,
   type RedisClient,
@@ -141,6 +142,32 @@ describe('rate limiters against a real, healthy Redis', () => {
       await strict.check({ ip })
       await expect(strict.check({ ip })).rejects.toBeInstanceOf(RateLimitExceededError)
       await expect(lenient.check({ ip })).resolves.toMatchObject({ points: { remaining: 94 } })
+    })
+
+    it('keeps separate burst counters for limiters that share a prefix and burst but differ in window', async () => {
+      const prefix = uniquePrefix()
+      const burst = { points: 1, duration: 60 }
+      const strict = createRateLimiter({
+        client,
+        logger: defaultLogger,
+        overrides: { prefix, points: 1, duration: 60, burst },
+      })
+      const lenient = createRateLimiter({
+        client,
+        logger: defaultLogger,
+        overrides: { prefix, points: 1, duration: 30, burst },
+      })
+      const key = randomUUID()
+
+      // exhaust the strict limiter's steady and burst allowance
+      await strict.check({ key })
+      await strict.check({ key })
+      await expect(strict.check({ key })).rejects.toBeInstanceOf(RateLimitExceededError)
+
+      // the lenient limiter still has its own burst allowance
+      await lenient.check({ key })
+      await lenient.check({ key })
+      await expect(lenient.check({ key })).rejects.toBeInstanceOf(RateLimitExceededError)
     })
   })
 })
