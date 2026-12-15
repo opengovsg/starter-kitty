@@ -15,12 +15,8 @@ export const isSafePath = (absPath: string, basePath: string): boolean => {
     return false
   }
 
-  // check if the normalized path is within the provided 'safe' base path
-  if (path.resolve(basePath, path.relative(basePath, absPath)) !== absPath) {
-    return false
-  }
-  if (absPath.indexOf(basePath) !== 0) {
-    return false
-  }
-  return true
+  // check that the path is the base path or lies under it across a separator boundary,
+  // so a sibling like `/var/www-private` is not accepted for base path `/var/www`
+  const relativePath = path.relative(basePath, absPath)
+  return !path.isAbsolute(relativePath) && relativePath !== '..' && !relativePath.startsWith(`..${path.sep}`)
 }

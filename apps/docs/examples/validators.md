@@ -152,7 +152,7 @@ export const sendWebhook = async (config, payload) => {
 }
 ```
 
-`fetch` re-runs the sync checks, resolves the hostname, validates every resolved IP (catching DNS rebinding), and only then makes the request, rejecting redirects outright instead of following them - all enforced unconditionally on every call, so there's nothing to remember at each call site. Catch `WebhookUrlValidationError` via `error.name`, not `instanceof` - it's exported as a type only, matching `UrlValidationError` above.
+`fetch` re-runs the sync checks, resolves the hostname, validates every resolved IP (catching hostnames that now resolve to internal addresses), and only then makes the request, rejecting redirects outright instead of following them - all enforced unconditionally on every call, so there's nothing to remember at each call site. The connection resolves the hostname again, so this does not stop a DNS server that deliberately answers differently between the check and the connection - use an egress proxy that enforces the blocklist if that is in your threat model. Catch `WebhookUrlValidationError` via `error.name`, not `instanceof` - it's exported as a type only, matching `UrlValidationError` above.
 
 Need a different HTTP client (retries, streaming, an existing wrapper)? Use `validateAsync` to get the same validation, then make the request yourself - you're then responsible for confirming your client actually rejects redirects rather than silently following them:
 

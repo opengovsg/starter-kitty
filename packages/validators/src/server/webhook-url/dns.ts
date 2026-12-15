@@ -14,8 +14,10 @@ export const defaultDnsLookup: DnsLookupFn = hostname => nodeLookup(hostname, { 
 
 /**
  * Resolves a webhook hostname on the server and validates every resolved IP address against the
- * blocked private/reserved ranges, to prevent DNS rebinding (a hostname that resolves to a safe IP
- * at save time but an internal IP at delivery time, or that has both safe and unsafe A/AAAA records).
+ * blocked private/reserved ranges (catching a hostname that resolves to a safe IP at save time but an
+ * internal IP at delivery time, or that has both safe and unsafe A/AAAA records). The caller's HTTP
+ * request resolves the hostname again, so this does not stop a DNS server that answers differently
+ * between the two lookups.
  *
  * @throws {@link WebhookUrlValidationError} if the hostname cannot be resolved, or if any resolved
  * address falls within a blocked range.
@@ -25,22 +27,19 @@ export const resolveAndValidateHost = async (
   hostname: string,
   lookup: DnsLookupFn = defaultDnsLookup,
 ): Promise<string[]> => {
+  // One message for both failures, without the resolved address: this text is often shown to
+  // whoever submitted the URL, and must not let them probe the server's internal DNS.
+  const error = new WebhookUrlValidationError(`Webhook host "${hostname}" did not resolve to an allowed address`)
+
   let results: DnsLookupResult[]
   try {
     results = await lookup(hostname)
   } catch {
-    throw new WebhookUrlValidationError(`Could not resolve webhook host: ${hostname}`)
+    throw error
   }
 
-  if (!results.length) {
-    throw new WebhookUrlValidationError(`Could not resolve webhook host: ${hostname}`)
-  }
-
-  const blocked = results.find(result => isBlockedIp(result.address))
-  if (blocked) {
-    throw new WebhookUrlValidationError(
-      `Webhook host "${hostname}" resolves to a blocked network address (${blocked.address})`,
-    )
+  if (!results.length || results.some(result => isBlockedIp(result.address))) {
+    throw error
   }
 
   return results.map(result => result.address)

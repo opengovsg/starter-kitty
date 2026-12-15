@@ -101,6 +101,47 @@ describe('WebhookUrlValidator.validateAsync', () => {
     )
   })
 
+  it('should not disclose the resolved address, or whether the host resolved at all', async () => {
+    const blockedValidator = new WebhookUrlValidator({
+      lookup: vi.fn().mockResolvedValue([{ address: '10.1.2.3', family: 4 }]),
+    })
+    const unresolvedValidator = new WebhookUrlValidator({
+      lookup: vi.fn().mockRejectedValue(new Error('ENOTFOUND')),
+    })
+
+    const blockedError = await blockedValidator.validateAsync('https://internal.example.com').catch(e => e)
+    const unresolvedError = await unresolvedValidator.validateAsync('https://internal.example.com').catch(e => e)
+    expect(blockedError).toBeInstanceOf(WebhookUrlValidationError)
+    expect(blockedError.message).not.toContain('10.1.2.3')
+    expect(blockedError.message).toBe(unresolvedError.message)
+  })
+
+  it.each([
+    ['NAT64', '64:ff9b::a00:1'],
+    ['NAT64 (dotted tail)', '64:ff9b::127.0.0.1'],
+    ['local-use NAT64', '64:ff9b:1::a9fe:a9fe'],
+    ['6to4', '2002:7f00:1::'],
+    ['Teredo', '2001:0:4136:e378:8000:63bf:3fff:fdd2'],
+    ['IPv4-compatible', '::127.0.0.1'],
+    ['IPv4-translated', '::ffff:0:a00:1'],
+    ['site-local', 'fec0::1'],
+    ['multicast', 'ff02::1'],
+    ['discard-only', '100::1'],
+    ['documentation (3fff::/20)', '3fff::1'],
+  ])('should reject a hostname that resolves to a %s IPv6 address', async (_, address) => {
+    const validator = new WebhookUrlValidator({ lookup: vi.fn().mockResolvedValue([{ address, family: 6 }]) })
+
+    await expect(validator.validateAsync('https://v6.example.com')).rejects.toThrow(WebhookUrlValidationError)
+  })
+
+  it('should still allow a public IPv6 address', async () => {
+    const validator = new WebhookUrlValidator({
+      lookup: vi.fn().mockResolvedValue([{ address: '2606:4700:4700::1111', family: 6 }]),
+    })
+
+    await expect(validator.validateAsync('https://v6.example.com')).resolves.toBeInstanceOf(URL)
+  })
+
   it('should reject an obvious blocked target before even attempting DNS resolution', async () => {
     const lookup = vi.fn()
     const validator = new WebhookUrlValidator({ lookup })

@@ -19,10 +19,20 @@ export const BLOCKED_IPV4_CIDRS: readonly string[] = [
 ]
 
 // IANA IPv6 special-purpose registry ranges: https://www.iana.org/assignments/iana-ipv6-special-registry
+// Ranges that embed an IPv4 address (NAT64, 6to4, Teredo, IPv4-compatible/translated) are blocked
+// whole, since a gateway or relay on the server's network could route them to an internal IPv4 host.
 export const BLOCKED_IPV6_CIDRS: readonly string[] = [
-  '::/128', // unspecified
-  '::1/128', // loopback
+  '::/96', // unspecified, loopback and deprecated IPv4-compatible addresses
+  '::ffff:0:0:0/96', // IPv4-translated (SIIT)
+  '64:ff9b::/96', // NAT64 well-known prefix
+  '64:ff9b:1::/48', // NAT64 local-use
+  '100::/64', // discard-only
+  '2001::/23', // IETF protocol assignments, includes Teredo (2001::/32)
+  '2001:db8::/32', // documentation
+  '2002::/16', // 6to4
+  '3fff::/20', // documentation
   'fc00::/7', // unique local (private)
   'fe80::/10', // link-local
-  '2001:db8::/32', // documentation
+  'fec0::/10', // deprecated site-local
+  'ff00::/8', // multicast
 ]
