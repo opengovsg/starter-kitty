@@ -45,12 +45,14 @@ const isIpv6InCidr = (ip: string, cidr: string): boolean => {
   return (expandIpv6(ip) & mask) === (expandIpv6(range) & mask)
 }
 
-// IPv4-mapped IPv6 addresses (::ffff:a.b.c.d) are a well-known SSRF filter bypass:
-// unwrap them and check the embedded IPv4 address instead of the /96 prefix itself,
-// since e.g. ::ffff:8.8.8.8 (public) should still be allowed.
+// IPv4-mapped (::ffff:a.b.c.d) and NAT64 well-known prefix (64:ff9b::a.b.c.d) addresses
+// embed an IPv4 address: unwrap them and check that instead of the /96 prefix itself, since
+// e.g. ::ffff:8.8.8.8 or a DNS64-synthesized 64:ff9b::808:808 (public) should still be allowed.
+const NAT64_WELL_KNOWN_PREFIX = 0x64ff9b0000000000000000n
 const extractIpv4MappedAddress = (ip: string): string | null => {
   const value = expandIpv6(ip)
-  if (value >> 32n !== 0xffffn) return null
+  const prefix = value >> 32n
+  if (prefix !== 0xffffn && prefix !== NAT64_WELL_KNOWN_PREFIX) return null
   const ipv4Int = Number(value & 0xffffffffn)
   return [24, 16, 8, 0].map(shift => (ipv4Int >>> shift) & 0xff).join('.')
 }

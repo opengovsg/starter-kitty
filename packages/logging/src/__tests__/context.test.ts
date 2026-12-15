@@ -48,7 +48,9 @@ describe('serializeContext', () => {
   it('measures size in UTF-8 bytes, not UTF-16 code units', () => {
     // 1000 CJK characters are 1000 code units but 3000 UTF-8 bytes.
     const ctx = { text: '日'.repeat(1000) }
-    expect(serializeContext(ctx, 2000).context).toEqual({ logger: '[Context removed]' })
+    const { context, emissions } = serializeContext(ctx, 2000)
+    expect(context).toEqual({ logger: '[Context removed]' })
+    expect(emissions[0]?.context).toEqual({ size: Buffer.byteLength(JSON.stringify(ctx), 'utf8') })
   })
 
   it.each([

@@ -73,7 +73,7 @@
     "zod-validation-error": "^5.0.0"
   },
   "devDependencies": {
-    "@microsoft/api-extractor": "^7.58.13",
+    "@microsoft/api-extractor": "~7.58.13",
     "@opengovsg/eslint-config-starter-kitty": "workspace:*",
     "@opengovsg/prettier-config-starter-kitty": "workspace:*",
     "@swc/core": "^1.6.13",

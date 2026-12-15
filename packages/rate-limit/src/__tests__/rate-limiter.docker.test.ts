@@ -119,9 +119,13 @@ describe('rate limiters against a real, healthy Redis', () => {
       await expect(limiter.check({ actor, resource: 'bookings.create' })).rejects.toBeInstanceOf(RateLimitExceededError)
     })
 
-    it('keeps separate counters for limiters that share a prefix but differ in config', async () => {
+    it('keeps separate counters for limiters that share a prefix but differ in window', async () => {
       const prefix = uniquePrefix()
-      const lenient = createGlobalRateLimiter({ client, logger: defaultLogger, overrides: { prefix, points: 100 } })
+      const lenient = createGlobalRateLimiter({
+        client,
+        logger: defaultLogger,
+        overrides: { prefix, points: 100, duration: 60 },
+      })
       const strict = createGlobalRateLimiter({
         client,
         logger: defaultLogger,

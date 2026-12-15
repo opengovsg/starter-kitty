@@ -55,7 +55,8 @@ export interface RateLimitConfig {
    * sharing the same store.
    *
    * Steady counters are stored under `rate-limit:<prefix>:<points>:<duration>:`
-   * and burst counters under `rate-limit-burst:<prefix>:<points>:<duration>:`,
+   * and burst counters under
+   * `rate-limit-burst:<prefix>:<points>:<duration>:<burstPoints>:<burstDuration>:`,
    * so limiters with different windows never share a counter.
    */
   prefix?: string

@@ -138,10 +138,12 @@ describe('WebhookUrlValidator.validateAsync', () => {
     await expect(validator.validateAsync('https://v6.example.com')).rejects.toThrow(WebhookUrlValidationError)
   })
 
-  it('should still allow a public IPv6 address', async () => {
-    const validator = new WebhookUrlValidator({
-      lookup: vi.fn().mockResolvedValue([{ address: '2606:4700:4700::1111', family: 6 }]),
-    })
+  it.each([
+    ['public', '2606:4700:4700::1111'],
+    ['DNS64-synthesized NAT64 of a public IPv4', '64:ff9b::808:808'],
+    ['AS112 (inside 2001::/23 but globally reachable)', '2001:4:112::1'],
+  ])('should still allow a %s IPv6 address', async (_, address) => {
+    const validator = new WebhookUrlValidator({ lookup: vi.fn().mockResolvedValue([{ address, family: 6 }]) })
 
     await expect(validator.validateAsync('https://v6.example.com')).resolves.toBeInstanceOf(URL)
   })
