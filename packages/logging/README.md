@@ -297,9 +297,12 @@ logger.scope({ action: 'verifyOtp' }).audit.authn.loginSucceeded({
 - **Server-only.** `audit` lives on the full `Logger`, not on `BasicLogger`, so
   shared/client code cannot emit audit events. It is built lazily — a request
   that emits none pays nothing.
-- **Secrets are unrepresentable by shape** — passwords, raw tokens, and raw API
-  keys are simply never fields. Identifiers that may be PII (`user_id`,
-  `username`, …) stay raw and are scrubbed at the **sink**, not in-process.
+- **No secret fields** — passwords, raw tokens, and raw API keys are never
+  fields. Open fields (`context`, `params`, `filters`, `oldValue`/`newValue`)
+  and typed text such as a failed login's `username` still carry whatever you
+  pass, which can be a password typed into the wrong box, so sanitise what you
+  put there. Identifiers that may be PII (`user_id`, `username`, …) stay raw
+  and are scrubbed at the **sink**, not in-process.
 - **Scope-read fields are asserted at emit:** when an event reads `user_id` /
   `client_ip` from the scope and it is missing, the helper emits a loud
   diagnostic line rather than a silently-incomplete audit record. Identity
