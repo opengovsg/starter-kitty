@@ -179,7 +179,9 @@ const buildLimiter = (
     rejectIfRedisNotReady: true,
     points,
     duration,
-    keyPrefix: `${STEADY_NAMESPACE}${config.prefix}:`,
+    // The window is part of the key so limiters that share a prefix but differ in config never
+    // share a counter, which would let the shorter window keep resetting the longer one.
+    keyPrefix: `${STEADY_NAMESPACE}${config.prefix}:${points}:${duration}:`,
     insuranceLimiter: memory,
   })
   if (!burst) {
@@ -193,7 +195,7 @@ const buildLimiter = (
       rejectIfRedisNotReady: true,
       points: burst.points,
       duration: burst.duration,
-      keyPrefix: `${BURST_NAMESPACE}${config.prefix}:`,
+      keyPrefix: `${BURST_NAMESPACE}${config.prefix}:${burst.points}:${burst.duration}:`,
       /**
        * No burst during Redis outage, but we put a fallback to continue
        * throwing `{@link RateLimitExceededError}` instead.

@@ -118,5 +118,25 @@ describe('rate limiters against a real, healthy Redis', () => {
       await limiter.check({ actor, resource: 'bookings.create' })
       await expect(limiter.check({ actor, resource: 'bookings.create' })).rejects.toBeInstanceOf(RateLimitExceededError)
     })
+
+    it('keeps separate counters for limiters that share a prefix but differ in config', async () => {
+      const prefix = uniquePrefix()
+      const lenient = createGlobalRateLimiter({ client, logger: defaultLogger, overrides: { prefix, points: 100 } })
+      const strict = createGlobalRateLimiter({
+        client,
+        logger: defaultLogger,
+        overrides: { prefix, points: 2, duration: 60 },
+      })
+      const ip = `10.1.0.${Math.floor(Math.random() * 255)}`
+
+      // the lenient limiter's traffic must not drain the strict limiter, nor reset its window
+      for (let i = 0; i < 5; i++) {
+        await lenient.check({ ip })
+      }
+      await strict.check({ ip })
+      await strict.check({ ip })
+      await expect(strict.check({ ip })).rejects.toBeInstanceOf(RateLimitExceededError)
+      await expect(lenient.check({ ip })).resolves.toMatchObject({ points: { remaining: 94 } })
+    })
   })
 })

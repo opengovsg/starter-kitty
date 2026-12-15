@@ -300,6 +300,29 @@ describe('createLocalRateLimiter', () => {
     })
   })
 
+  it('buckets IP actors like the global limiter, so IPv6 rotation within a /64 shares one allowance', async () => {
+    const limiter = createLocalRateLimiter({
+      logger: defaultLogger,
+      overrides: {
+        points: 1,
+        duration: 10,
+        burst: null,
+        fallback: { points: 1, duration: 10 },
+        prefix: uniquePrefix(),
+      },
+    })
+    const resource = 'auth.otp'
+
+    await limiter.check({ actor: '2001:db8:1:2::1', resource })
+    await expect(limiter.check({ actor: '2001:db8:1:2::ffff', resource })).rejects.toBeInstanceOf(
+      RateLimitExceededError,
+    )
+    await limiter.check({ actor: '203.0.113.7', resource })
+    await expect(limiter.check({ actor: '::ffff:203.0.113.7', resource })).rejects.toBeInstanceOf(
+      RateLimitExceededError,
+    )
+  })
+
   it('isolates different actors on the same resource', async () => {
     const limiter = createLocalRateLimiter({
       logger: defaultLogger,

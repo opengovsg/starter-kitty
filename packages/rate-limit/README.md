@@ -159,7 +159,8 @@ const reportRateLimiter = createLocalRateLimiter({
 Fallback is independent of the primary window. Omit `fallback` to keep the
 factory default. An override must provide both `points` and `duration`.
 
-Store keys live under `rate-limit:<prefix>:` (steady) and
-`rate-limit-burst:<prefix>:` (burst).
+Store keys live under `rate-limit:<prefix>:<points>:<duration>:` (steady) and
+`rate-limit-burst:<prefix>:<points>:<duration>:` (burst), so limiters with
+different windows never share a counter even when they share a prefix.
 
 See the [documentation website](https://kit.open.gov.sg/) for full API docs.
