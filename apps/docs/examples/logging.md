@@ -37,7 +37,7 @@ Trace correlation needs no wiring: with dd-trace running, log injection
 onto every line - including jobs, queues, and cron - and Datadog correlates on
 it natively.
 Just initialise dd-trace before pino loads (ESM apps:
-`node --import dd-trace/register.js`).
+`node --import dd-trace/initialize.mjs app.js`).
 The optional per-logger `traceId` exists only for non-APM sinks; use
 `correlationId` for a gateway-minted ID chained across systems.
 

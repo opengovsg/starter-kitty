@@ -1,82 +1,95 @@
 # `@opengovsg/rate-limit`
 
-A framework-agnostic rate-limiting core built on
-[rate-limiter-flexible](https://github.com/animir/node-rate-limiter-flexible).
-Counters live in an injected Redis ([ioredis](https://github.com/redis/ioredis))
-client so limits are shared across replicas. An in-memory insurance limiter
-keeps enforcement alive through Redis outages, and the limiter runs
-memory-only when no client is configured at all.
+Rate limiting for Node.js services, built on [rate-limiter-flexible](https://github.com/animir/node-rate-limiter-flexible).
+Counters live in a Redis client that you pass in ([ioredis](https://github.com/redis/ioredis)), so every replica shares the same limits.
+If Redis goes down, an in-memory limiter keeps enforcing a smaller fallback allowance.
+Without a Redis client, the limiter runs in memory only.
 
-The package reads **no environment variables** of its own and depends on no
-HTTP framework. `ioredis` is an optional peer dependency. Install it only if
-you back the limiter with Redis.
+The package reads no environment variables and does not depend on an HTTP framework.
+
+## Install
+
+```sh
+pnpm add @opengovsg/rate-limit ioredis
+```
+
+`ioredis` (5 or 6) is an optional peer dependency.
+Skip it if you only use the in-memory limiter.
 
 ## The two limiters
 
-Most deployments want both, mounted in this order:
+Most apps use both, in this order:
 
-1. **`createGlobalRateLimiter`**, mounted **before** authentication.
-   Protects session, API-key, and OTP verification from unauthenticated floods.
-   Keyed by client IP, defaulting to 100 points per second.
-2. **`createLocalRateLimiter`**, mounted after identity exists. Keyed by
-   `actor` + `resource`, enforcing fair per-actor quotas per resource so one
-   identified caller cannot monopolize an endpoint. Defaults to 50 points per
-   10 seconds with a burst of 20 per 30 seconds.
+1. `createGlobalRateLimiter`, checked before authentication.
+   It protects session, API key and OTP verification from unauthenticated floods.
+   It is keyed by client IP and defaults to 100 points per second.
+2. `createLocalRateLimiter`, checked once you know who the caller is.
+   It is keyed by `actor` and `resource`, so one caller cannot use up an endpoint's capacity.
+   It defaults to 50 points per 10 seconds, plus a burst of 20 points per 30 seconds.
 
-`createRateLimiter` exposes the underlying core for anything else (custom
-keys, throttling non-HTTP work such as database writes).
+For anything else, such as custom keys or throttling non-HTTP work like database writes, use `createRateLimiter` directly.
 
 ## Setup
 
-Create the limiters once, injecting your app's Redis client, and re-export
-them:
+Create the limiters once with your app's Redis client and export them:
 
-```javascript
+```ts
 // src/rate-limiters.ts
 import { createGlobalRateLimiter, createLocalRateLimiter } from '@opengovsg/rate-limit'
 
-// Recommended to use `@opengovsg/logging`.
-import { logger } from '~/logger' // a base/system logger
+import { logger } from '~/logger' // a system logger, for example from @opengovsg/logging
 import { redis } from '~/redis' // your ioredis client
 
 export const globalRateLimiter = createGlobalRateLimiter({ client: redis, logger })
 export const localRateLimiter = createLocalRateLimiter({ client: redis, logger })
 ```
 
-When `client` is omitted, the limiter runs on in-memory counters at the
-`fallback` allowance, not the steady limits. This is suitable for tests and
-local development. However, as limits are per-instance and not shared across
-replicas, it is not suitable for production.
+`logger` is any object with `warn` and `error` methods that take `{ message, context?, error? }`.
+An `@opengovsg/logging` logger fits.
+
+If you omit `client`, the limiter keeps counters in memory and allows only the `fallback` allowance, not the normal limits.
+That works for tests and local development.
+Don't use it in production, because each instance keeps its own counters and replicas don't share limits.
 
 ## Checking limits
 
 ```ts
-// Before auth: coarse per-IP shielding.
+// Before auth: per-IP protection.
 await globalRateLimiter.check({ ip: req.ip })
 
-// After auth: fair per-actor, per-resource quotas.
+// After auth: per-actor, per-resource quotas.
 await localRateLimiter.check({
   actor: session.userId,
-  // A normalized route identity (route template or procedure name), never
-  // the raw URL: raw URLs give every parameter value its own bucket.
+  // Use a route template or procedure name, never the raw URL.
+  // Raw URLs give every parameter value its own counter.
   resource: 'bookings.create',
-  // Optional request-scoped logger so request diagnostics (an unexpected
-  // store error) carry this request's identity.
+  // Optional. Errors logged during this check carry the request's identity.
   logger: req.log,
 })
 ```
 
-Resolving the client IP is application-owned because the correct source depends
-on the deployment's trusted-proxy configuration. Pass the same trusted value
-your app uses for request logging. Do not accept forwarding headers from
-untrusted clients.
+Your app must work out the client IP, because the right source depends on your trusted proxy setup.
+Pass the same trusted value your app uses for request logging, and never read forwarding headers from untrusted clients.
 
-`actor` is caller-defined: a user ID or an API-key ID. For anonymous traffic
-keyed by client IP, pass `normalizeIp(ip)` so IPv6 clients are bucketed per
-/64 rather than per address. `check` throws
-`RateLimitExceededError` when the allowance is exhausted. Any other error is
-reported via the per-call `logger`'s `error` method (falling back to the
-factory `logger`) and rethrown, so failing open or closed stays your decision.
+`actor` is any ID you choose, such as a user ID or an API key ID.
+The local limiter uses `actor` as given.
+If you key anonymous traffic by client IP, pass it through `normalizeIp` first (see [How IPs are keyed](#how-ips-are-keyed)), or an IPv6 client can rotate through its /64 to get a fresh allowance per address.
+
+`check` resolves with a `RateLimitInfo` when the request is allowed and throws `RateLimitExceededError` when the allowance is used up.
+For any other error, such as an unexpected store failure, it calls `error` on the per-call `logger` (or the factory `logger` if none was passed) and rethrows.
+Your app decides whether to fail open or closed.
+
+### How IPs are keyed
+
+The global limiter normalises IPs before using them as keys:
+
+- IPv4 addresses and IPv4-mapped IPv6 addresses share one counter per IPv4 address.
+- IPv6 addresses share one counter per /64 prefix, because one subscriber usually holds a whole /64 and could otherwise rotate through addresses.
+- A value that is not a valid IP, including `null` and `undefined`, goes into a shared `unknown` counter, and the limiter logs an error so a broken IP lookup shows up in logs.
+
+Pass `skipKeyNormalization: true` to `createGlobalRateLimiter` to use each IP string as given.
+Do this only if your app already produces a trusted, canonical key.
+`normalizeIp` is exported if you need the same keys elsewhere.
 
 ## Handling rejections
 
@@ -94,39 +107,34 @@ try {
 }
 ```
 
-`instanceof` assumes a single copy of the package. If a mixed ESM/CJS
-dependency graph loads multiple copies, the constructors differ and the check
-can fail. At that boundary, use a structural guard that checks `name`, `info`,
-and `toHttpHeaders` instead.
+`instanceof` only works when one copy of the package is loaded.
+If a mixed ESM and CommonJS dependency tree loads two copies, check for `name`, `info` and `toHttpHeaders` on the error instead.
 
 ## Monitoring the fallback
 
-While Redis is unavailable, the in-memory limiter serves every check at the
-`fallback` allowance. Each of those checks calls `warn` on the factory
-`logger` with the message `"Fallback rate limiter triggered"` and the
-limiter's `prefix` in `context`.
+While Redis is unavailable, the in-memory limiter handles every check at the `fallback` allowance.
+Each of those checks calls `warn` on the factory `logger` with the message `"Fallback rate limiter triggered"` and the limiter's `prefix` in `context`.
+Alert on the rate of this message to find services running on their fallback.
 
-Alert on the rate of this message to learn that a service is running on its
-fallback. The line goes to the factory `logger` even when you pass a check
-its own `logger`, and it never includes the key.
+The warning always goes to the factory `logger`, even when a check passes its own `logger`.
+It never includes the key, which may be an IP or a user ID.
 
-If you omit `client`, the limiter calls `error` once at creation and does not
-log this warning per check.
+If you omit `client`, the limiter logs one `error` at creation and does not log this warning on each check.
 
 ## Configuration
 
-Every limiter accepts `overrides` of the shape below. Defaults shown are for
-`createRateLimiter`:
+Every limiter accepts `overrides` with these fields.
+The defaults below are for `createRateLimiter`:
 
-| Field      | Default                        | Meaning                                                                 |
-| ---------- | ------------------------------ | ----------------------------------------------------------------------- |
-| `points`   | `50`                           | Consumption points per steady window                                    |
-| `duration` | `10`                           | Steady window in seconds                                                |
-| `burst`    | `{ points: 20, duration: 30 }` | Extra short-lived allowance, `null` to disable                          |
-| `fallback` | `{ points: 5, duration: 1 }`   | Independent in-memory allowance while degraded                          |
-| `prefix`   | `'api'`                        | Namespace segment isolating this limiter's counters in the shared store |
+| Field      | Default                        | Meaning                                                           |
+| ---------- | ------------------------------ | ----------------------------------------------------------------- |
+| `points`   | `50`                           | Points allowed per window                                         |
+| `duration` | `10`                           | Window length in seconds                                          |
+| `burst`    | `{ points: 20, duration: 30 }` | Extra short-term allowance, or `null` to turn bursting off        |
+| `fallback` | `{ points: 5, duration: 1 }`   | In-memory allowance used while Redis is unavailable               |
+| `prefix`   | `'api'`                        | Key prefix that separates this limiter's counters from the others |
 
-`createGlobalRateLimiter` changes every default:
+`createGlobalRateLimiter` uses different defaults for every field:
 
 | Field      | Default                       |
 | ---------- | ----------------------------- |
@@ -136,14 +144,10 @@ Every limiter accepts `overrides` of the shape below. Defaults shown are for
 | `fallback` | `{ points: 10, duration: 1 }` |
 | `prefix`   | `'global'`                    |
 
-`createLocalRateLimiter` changes only the prefix:
+`createLocalRateLimiter` changes only `prefix`, to `'local'`.
 
-| Field    | Default   |
-| -------- | --------- |
-| `prefix` | `'local'` |
-
-Configuration is fixed at creation. A route that needs different limits
-creates its own limiter with its own `overrides`.
+Configuration is fixed when you create a limiter.
+A route that needs different limits gets its own limiter:
 
 ```ts
 const reportRateLimiter = createLocalRateLimiter({
@@ -158,12 +162,16 @@ const reportRateLimiter = createLocalRateLimiter({
 })
 ```
 
-Fallback is independent of the primary window. Omit `fallback` to keep the
-factory default. An override must provide both `points` and `duration`.
+The fallback allowance is separate from the normal window.
+Omit `fallback` to keep the factory's default, or pass both `points` and `duration`.
 
-Store keys live under `rate-limit:<prefix>:<points>:<duration>:` (steady) and
-`rate-limit-burst:<prefix>:<points>:<duration>:<burstPoints>:<burstDuration>:`
-(burst), so limiters with
-different windows never share a counter even when they share a prefix.
+Every number is rounded down to an integer, and any value below 1 (or not a finite number) becomes 1.
+The limiter logs a warning when it changes a value.
 
-See the [documentation website](https://kit.open.gov.sg/) for full API docs.
+Redis keys start with `rate-limit:<prefix>:<points>:<duration>:` for the normal window and `rate-limit-burst:<prefix>:<points>:<duration>:<burstPoints>:<burstDuration>:` for bursts.
+Because the window is part of the key, limiters with different windows never share a counter, even with the same prefix.
+Changing a limiter's window starts its counters from zero.
+
+## API reference
+
+The generated API reference is on the [documentation site](https://kit.open.gov.sg/api/).
