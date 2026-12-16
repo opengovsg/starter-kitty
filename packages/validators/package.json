@@ -56,7 +56,7 @@
     "url": "https://github.com/opengovsg/starter-kitty"
   },
   "scripts": {
-    "build": "tsc && tsc-alias",
+    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "build:report": "api-extractor run --local --verbose",
     "lint": "eslint \"**/*.{js,jsx,ts,tsx}\" --cache",
     "lint:fix": "eslint \"**/*.{js,jsx,ts,tsx}\" --fix",
@@ -73,7 +73,7 @@
     "zod-validation-error": "^5.0.0"
   },
   "devDependencies": {
-    "zod": "^3.25.0 || ^4.0.0",
+    "@microsoft/api-extractor": "~7.58.13",
     "@opengovsg/eslint-config-starter-kitty": "workspace:*",
     "@opengovsg/prettier-config-starter-kitty": "workspace:*",
     "@swc/core": "^1.6.13",
@@ -81,7 +81,8 @@
     "tsc-alias": "^1.8.10",
     "typescript": "^5.4.5",
     "vite": "^7.3.7",
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "prettier": "@opengovsg/prettier-config-starter-kitty"
 }

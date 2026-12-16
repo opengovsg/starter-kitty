@@ -4,8 +4,6 @@
 
 ```ts
 
-/// <reference types="node" />
-
 import { URL as URL_2 } from 'url';
 import { z } from 'zod/v4';
 

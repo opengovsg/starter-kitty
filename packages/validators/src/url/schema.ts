@@ -43,7 +43,7 @@ export const toSchema = (options: ParsedUrlValidatorOptions) => {
           }
         } else {
           // no hosts provided
-          if (whitelist.disallowHostnames && !url.host.match(IS_NOT_HOSTNAME_REGEX)) {
+          if (whitelist.disallowHostnames && !IS_NOT_HOSTNAME_REGEX.test(url.host)) {
             return false
           }
         }

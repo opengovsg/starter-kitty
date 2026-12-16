@@ -135,7 +135,7 @@ instance:
 
 ```typescript
 import type { LocalRateLimiter } from '@opengovsg/rate-limit'
-import { createLocalRateLimiter, RateLimitExceededError } from '@opengovsg/rate-limit'
+import { createLocalRateLimiter, normalizeIp, RateLimitExceededError } from '@opengovsg/rate-limit'
 import { initTRPC, TRPCError } from '@trpc/server'
 
 import { localRateLimiter } from '~/rate-limiters'
@@ -153,7 +153,8 @@ const rateLimitMiddleware = t.middleware(async ({ ctx, meta, path, next }) => {
   const limiter = meta?.rateLimiter ?? localRateLimiter
   try {
     await limiter.check({
-      actor: ctx.session?.userId ?? ctx.clientIp ?? 'unknown',
+      // normalizeIp buckets IPv6 by /64, so address rotation cannot mint new allowances
+      actor: ctx.session?.userId ?? normalizeIp(ctx.clientIp ?? '') ?? 'unknown',
       resource: path,
       // Request-scoped, so logs carry request identity. The fallback warning
       // is the exception. See "Monitoring the fallback".
@@ -182,6 +183,9 @@ const requestOtp = publicProcedure.meta({ rateLimiter: otpRateLimiter }).mutatio
 ## Choosing an actor
 
 In the local rate limiter, `actor` is caller-defined. Use a stable identifier for the authenticated principal such as a user ID or an API-key ID.
+
+For anonymous traffic keyed by client IP, pass the IP through `normalizeIp` first.
+The limiter uses `actor` as-is, and an IPv6 client can otherwise rotate through its /64 to get a fresh allowance per address.
 
 When a request can carry more than one kind of identity, prefix the actor
 with its type, such as `userId:123` or `apiKey:123`, so different identity

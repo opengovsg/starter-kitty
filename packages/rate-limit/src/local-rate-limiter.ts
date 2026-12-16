@@ -21,7 +21,9 @@ export interface LocalRateLimiter {
    * replaced with `||` to avoid colliding with that replacement.
    *
    * `actor` is caller-defined: a user ID, an API-key ID, or a client IP for
-   * anonymous traffic.
+   * anonymous traffic. `actor` is used as-is, so pass a client IP through
+   * {@link normalizeIp} first: it buckets IPv6 by /64, so rotating addresses
+   * within a /64 does not mint new allowances.
    *
    * Pass a request-scoped `logger` to attach request identity to anything
    * this call logs. Omit it to fall back to the factory logger. The
@@ -56,10 +58,9 @@ export const createLocalRateLimiter = (options: CreateLocalRateLimiterOptions): 
     overrides: mergeConfig(LOCAL_RATE_LIMIT_DEFAULTS, options.overrides),
   })
   return {
-    check: ({ actor, resource, logger }) =>
-      limiter.check({
-        key: `resource:${resource.replaceAll('|', VERTICAL_BAR).replaceAll(':', COLON_REPLACEMENT)}:actor:${actor}`,
-        logger,
-      }),
+    check: ({ actor, resource, logger }) => {
+      const resourceKey = resource.replaceAll('|', VERTICAL_BAR).replaceAll(':', COLON_REPLACEMENT)
+      return limiter.check({ key: `resource:${resourceKey}:actor:${actor}`, logger })
+    },
   }
 }

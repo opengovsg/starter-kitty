@@ -5,24 +5,24 @@ on:
     branches: [develop]
 
 permissions:
-  id-token: write
+  contents: read
   pages: write
-  contents: write
-  packages: write
+  id-token: write
 
 jobs:
   publish-docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
 
       - run: corepack enable
-      - uses: actions/setup-node@v3
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: lts/*
           cache: pnpm
@@ -30,10 +30,7 @@ jobs:
           scope: "@opengovsg"
 
       - name: Install Dependencies
-        run: |
-          pnpm i --frozen-lockfile
-          npm install -g @microsoft/api-documenter@7.23.38
-          npm install -g @microsoft/api-extractor
+        run: pnpm i --frozen-lockfile
 
       - name: Check API report
         run: pnpm ci:report
@@ -42,9 +39,9 @@ jobs:
         run: pnpm build:docs
 
       - name: Upload to GitHub Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: apps/docs/.vitepress/dist
 
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

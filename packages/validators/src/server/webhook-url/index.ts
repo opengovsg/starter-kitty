@@ -51,7 +51,9 @@ export class WebhookUrlValidator {
   /**
    * Fully validates a webhook URL for use at webhook save time and again immediately before every
    * delivery: runs the sync checks, then resolves the hostname and validates every resolved IP
-   * address, to guard against DNS rebinding.
+   * address, to catch a hostname that now resolves to an internal address. Your HTTP client resolves
+   * the hostname again when it connects, so a DNS server that answers differently between the two
+   * lookups is not caught.
    *
    * Prefer {@link WebhookUrlValidator.fetch} when you can. Use this directly only if you need a
    * different HTTP client (e.g. for retries or streaming) - you're then responsible for making sure
@@ -76,11 +78,11 @@ export class WebhookUrlValidator {
    * deliver to a webhook URL: one call enforces every protection unconditionally, rather than
    * relying on every call site to re-validate and to remember `redirect: 'error'` on its own fetch.
    *
-   * Resolution and delivery happen back-to-back, immediately after each other; this does not pin
-   * the connection to the exact resolved IP, so it does not close every theoretical DNS-rebinding
-   * window down to zero. That level of guarantee needs connection-level pinning (e.g. a custom
-   * dispatcher), which is out of scope for a validator - reach for a dedicated egress proxy if your
-   * threat model requires it.
+   * The connection is not pinned to the validated IP: `fetch` resolves the hostname again when it
+   * connects, so a DNS server that answers with a public address for the check and an internal one
+   * for the connection is not caught. That needs connection-level pinning, which is out of scope for
+   * a validator - send webhook traffic through an egress proxy that enforces the blocklist if
+   * attacker-controlled DNS is in your threat model.
    *
    * @throws {@link WebhookUrlValidationError} if the URL fails validation, or if the destination
    * responds with a redirect.

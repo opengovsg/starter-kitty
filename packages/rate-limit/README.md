@@ -71,7 +71,9 @@ on the deployment's trusted-proxy configuration. Pass the same trusted value
 your app uses for request logging. Do not accept forwarding headers from
 untrusted clients.
 
-`actor` is caller-defined: a user ID or an API-key ID. `check` throws
+`actor` is caller-defined: a user ID or an API-key ID. For anonymous traffic
+keyed by client IP, pass `normalizeIp(ip)` so IPv6 clients are bucketed per
+/64 rather than per address. `check` throws
 `RateLimitExceededError` when the allowance is exhausted. Any other error is
 reported via the per-call `logger`'s `error` method (falling back to the
 factory `logger`) and rethrown, so failing open or closed stays your decision.
@@ -159,7 +161,9 @@ const reportRateLimiter = createLocalRateLimiter({
 Fallback is independent of the primary window. Omit `fallback` to keep the
 factory default. An override must provide both `points` and `duration`.
 
-Store keys live under `rate-limit:<prefix>:` (steady) and
-`rate-limit-burst:<prefix>:` (burst).
+Store keys live under `rate-limit:<prefix>:<points>:<duration>:` (steady) and
+`rate-limit-burst:<prefix>:<points>:<duration>:<burstPoints>:<burstDuration>:`
+(burst), so limiters with
+different windows never share a counter even when they share a prefix.
 
 See the [documentation website](https://kit.open.gov.sg/) for full API docs.

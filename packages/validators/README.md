@@ -101,7 +101,9 @@ Not using zod for this input, but still on the server? `new WebhookUrlValidator(
 
 ### 2. Sending a webhook
 
-Use `WebhookUrlValidator.fetch` to actually deliver, every time an event fires - not just once at registration. It re-runs the sync checks, resolves the hostname, validates every resolved IP (catching DNS rebinding: a hostname that resolved to a safe address when saved but an internal one now, or that has a mix of safe and unsafe A/AAAA records), and only then makes the request, rejecting redirects instead of following them:
+Use `WebhookUrlValidator.fetch` to actually deliver, every time an event fires - not just once at registration. It re-runs the sync checks, resolves the hostname, validates every resolved IP (catching a hostname that resolved to a safe address when saved but an internal one now, or that has a mix of safe and unsafe A/AAAA records), and only then makes the request, rejecting redirects instead of following them.
+
+The request resolves the hostname again when it connects, so a DNS server that answers with a public address for the check and an internal one for the connection can still get through. If attacker-controlled DNS is in your threat model, send webhook traffic through an egress proxy that enforces the blocklist on the connection itself:
 
 ```ts
 import { WebhookUrlValidator } from '@opengovsg/validators/server/webhook-url'

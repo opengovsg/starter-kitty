@@ -34,7 +34,8 @@ export const createAllowedCharsSchema = (allowedChars: string): z.ZodType<string
   return schema
 }
 
-export const IS_NOT_HOSTNAME_REGEX = /[^.]+\.[^.]+/g
+// a dot with a non-dot character on each side; no quantifiers, so matching is linear in the host length
+export const IS_NOT_HOSTNAME_REGEX = /[^.]\.[^.]/
 
 export const resolveRelativeUrl = (url: string, baseOrigin?: URL): URL => {
   if (!baseOrigin) {

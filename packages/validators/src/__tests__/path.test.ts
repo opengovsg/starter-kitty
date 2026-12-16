@@ -64,6 +64,22 @@ describe('Path validator with different directory', () => {
     expect(() => schema.parse('/var/log/app.log')).toThrow(ZodError)
     expect(() => schema.parse('/var/www/../etc/passwd')).toThrow(ZodError)
   })
+
+  it('should not allow sibling paths that share the base path as a prefix', () => {
+    expect(() => schema.parse('/var/www-private')).toThrow(ZodError)
+    expect(() => schema.parse('/var/www-private/secret.txt')).toThrow(ZodError)
+    expect(() => schema.parse('/var/wwwx')).toThrow(ZodError)
+    expect(() => schema.parse('../'.repeat(process.cwd().split('/').length) + 'var/www-private')).toThrow(ZodError)
+  })
+})
+
+describe('Path validator with filesystem root', () => {
+  const schema = createPathSchema({ basePath: '/' })
+
+  it('should allow any absolute path', () => {
+    expect(() => schema.parse('/')).not.toThrow()
+    expect(() => schema.parse('/etc/passwd')).not.toThrow()
+  })
 })
 
 describe('Path validator with invalid options', () => {

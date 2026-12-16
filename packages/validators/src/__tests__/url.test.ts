@@ -125,6 +125,12 @@ describe('UrlValidator with disallowHostnames', () => {
     expect(() => validator.parse('https://tld./')).toThrow(UrlValidationError)
     expect(() => validator.parse('https://.tld./')).toThrow(UrlValidationError)
   })
+
+  it('should reject a very long hostname in linear time', () => {
+    const start = performance.now()
+    expect(() => validator.parse(`https://${'a'.repeat(200_000)}`)).toThrow(UrlValidationError)
+    expect(performance.now() - start).toBeLessThan(500)
+  })
 })
 
 describe('UrlValidator with both hosts and disallowHostnames', () => {
