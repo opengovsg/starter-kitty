@@ -1,7 +1,7 @@
 # `@opengovsg/validators`
 
-A set of [zod](https://zod.dev/)-based validators providing sensible defaults to prevent common security vulnerabilities: path traversal, open redirects, XSS, and SSRF.
-Each validator is its own subpath export, so you only pull in what you use.
+[zod](https://zod.dev/) validators for user input that commonly leads to path traversal, open redirects, XSS and SSRF.
+Each validator has its own subpath export, so you import only what you use.
 
 ## Install
 
@@ -9,12 +9,23 @@ Each validator is its own subpath export, so you only pull in what you use.
 pnpm add @opengovsg/validators zod
 ```
 
-`zod` (`^3.25.0 || ^4.0.0`) is a peer dependency - you supply the version your app already uses.
+`zod` (`^3.25.0 || ^4.0.0`) is a peer dependency, so the package uses your app's copy.
+
+| Import path                                | Exports                                              | Runs in          |
+| ------------------------------------------ | ---------------------------------------------------- | ---------------- |
+| `@opengovsg/validators/path`               | `createPathSchema`                                   | Node.js          |
+| `@opengovsg/validators/email`              | `createEmailSchema`                                  | Node.js, browser |
+| `@opengovsg/validators/url`                | `UrlValidator`, `RelUrlValidator`, `createUrlSchema` | Node.js, browser |
+| `@opengovsg/validators/webhook-url`        | `webhookUrlSchema`                                   | Node.js, browser |
+| `@opengovsg/validators/server/webhook-url` | `WebhookUrlValidator`                                | Node.js only     |
+
+The root entry `@opengovsg/validators` re-exports everything except `WebhookUrlValidator`.
 
 ## Path validation
 
 ```ts
 import { createPathSchema } from '@opengovsg/validators/path'
+import { z } from 'zod'
 
 const pathSchema = createPathSchema({ basePath: '/app/content' })
 
@@ -24,12 +35,15 @@ const contentSubmissionSchema = z.object({
 })
 ```
 
-`fullPermalink`, when resolved relative to the working directory of the Node process, must lie within `/app/content`.
+The schema resolves `fullPermalink` against the Node.js process's working directory and rejects it unless the result is inside `/app/content`.
+A sibling that shares the prefix, such as `/app/content-private`, is rejected.
+The parsed value is the resolved absolute path.
 
 ## Email validation
 
 ```ts
 import { createEmailSchema } from '@opengovsg/validators/email'
+import { z } from 'zod'
 
 const emailSchema = createEmailSchema({ domains: [{ domain: 'gov.sg', includeSubdomains: true }] })
 
@@ -39,48 +53,70 @@ const formSchema = z.object({
 })
 ```
 
-`email` must be a valid email address whose domain is `gov.sg` or a subdomain of it.
+`email` must be a valid address on `gov.sg` or one of its subdomains.
+Omit `domains` to accept any domain.
 
 ## URL validation
 
-`UrlValidator` **allowlists** known-safe hosts, for validating redirect targets and other URLs your own app navigates to:
+`UrlValidator` checks a URL against an allowlist of protocols and hosts.
+Use it for redirect targets and other URLs your app navigates to.
 
 ```ts
 import { UrlValidator } from '@opengovsg/validators/url'
 
 const validator = new UrlValidator({
   whitelist: {
-    protocols: ['http', 'https', 'mailto'],
+    protocols: ['https'],
     hosts: ['open.gov.sg'],
   },
 })
 
-validator.parse(userSuppliedRedirectUrl)
+validator.parse(userSuppliedRedirectUrl) // returns a URL, or throws UrlValidationError
+validator.parse(userSuppliedRedirectUrl, 'https://open.gov.sg/home') // returns the fallback instead of throwing
 ```
 
-`RelUrlValidator` is a convenience subclass for the common case of validating a relative post-login redirect against the current origin:
+Relative URLs are invalid unless you also set `baseOrigin`, for example `baseOrigin: 'https://open.gov.sg'`.
+The fallback goes through the same validation, so it must also pass the allowlist.
+
+Without options, the validator allows `http` and `https` URLs to any host.
+Always pass `hosts` when validating redirects, or the validator will not stop open redirects.
+By default the path may only contain letters, digits, `.`, `-`, `_` and `/`.
+Change this with `whitelist.allowedCharactersInPath`, and pass an empty string to allow any character.
+The validator also rejects paths that start with `//` and Next.js dynamic route paths such as `/[id]`.
+
+`RelUrlValidator` validates a relative post-login redirect against the current origin:
 
 ```ts
 import { RelUrlValidator } from '@opengovsg/validators/url'
 
 const validator = new RelUrlValidator(window.location.origin)
-window.location.pathname = validator.parsePathname(redirectUrl, '/home') // falls back to /home if invalid
+window.location.pathname = validator.parsePathname(redirectUrl, '/home') // '/home' if redirectUrl is invalid
 ```
 
-`createUrlSchema` returns a plain zod schema for composing into a larger schema instead of using the class API.
+`createUrlSchema(options)` takes the same options as `UrlValidator` and returns a zod schema you can compose into a larger schema.
+
+To tell validation failures apart from other errors, check `error.name === 'UrlValidationError'`.
+The error classes are exported as types only, so `instanceof` does not work against them.
 
 ## Webhook URL validation
 
-`WebhookUrlValidator` is the **inverse** of `UrlValidator`: instead of allowlisting known-safe hosts for redirects within your own app, it **blocklists** private/internal network targets for arbitrary, user-supplied URLs that your server will make outbound requests to - the shape of the problem when a user registers a webhook destination. There are two places to use it: when the URL is first saved, and every time you actually send to it.
+`WebhookUrlValidator` protects outbound requests to user-supplied URLs, such as webhook destinations.
+`UrlValidator` allows only hosts you list.
+`WebhookUrlValidator` instead allows any public host and blocks private and internal network targets.
 
-`webhookUrlSchema` is plain sync validation and safe to use on the client (e.g. immediate form feedback) as well as the server. `WebhookUrlValidator` lives under the separate `/server/webhook-url` subpath because it resolves DNS with `node:dns/promises` - server-only code that a browser or edge bundle can't include. Only import `WebhookUrlValidator` from server-side code.
+Validate a webhook URL in two places: when the user saves it, and every time your server sends to it.
 
-### 1. Validating the URL when it's saved as config
+`webhookUrlSchema` is a synchronous check that works in the browser and on the server, so you can use it for form feedback.
+`WebhookUrlValidator` resolves DNS with `node:dns/promises`, so it lives under the `/server/webhook-url` subpath.
+Import it only from server code, since browser and edge bundles cannot include it.
 
-Use `webhookUrlSchema` wherever a webhook URL is taken as input, so a request to save an obviously unsafe URL is rejected before it ever reaches storage:
+### 1. When the URL is saved
+
+Use `webhookUrlSchema` wherever your app accepts a webhook URL, so an obviously unsafe URL never reaches storage:
 
 ```ts
 import { webhookUrlSchema } from '@opengovsg/validators/webhook-url'
+import { z } from 'zod'
 
 const saveWebhookConfigSchema = z.object({
   url: webhookUrlSchema,
@@ -88,22 +124,30 @@ const saveWebhookConfigSchema = z.object({
 })
 
 export const saveWebhookConfig = async (input: unknown) => {
-  const { url, events } = saveWebhookConfigSchema.parse(input) // throws ZodError if url is an obvious blocked target
+  const { url, events } = saveWebhookConfigSchema.parse(input) // throws ZodError for a blocked URL
   await db.webhookConfig.upsert({ url: url.href, events })
 }
 ```
 
-Built on zod's `z.httpUrl()`, this only accepts `http`/`https` URLs with a real domain name as the host - **no literal IP address survives this check, public or private**, since `z.httpUrl()`'s hostname format already excludes every form of IP literal (v4, v6, and obfuscated encodings like decimal/octal/hex or IPv4-mapped IPv6). `localhost` and its `*.localhost` subdomains (RFC 6761) are rejected explicitly, since those are still valid-looking domains that the format check alone wouldn't catch.
+The schema accepts only `http` and `https` URLs whose host is a domain name.
+It rejects every IP literal, public or private, including IPv6, IPv4-mapped IPv6, and decimal, octal or hex IPv4 encodings.
+It also rejects `localhost`, `*.localhost` (RFC 6761) and single-label hostnames.
 
-It cannot catch a hostname that merely _resolves_ to a private address (e.g. `metadata.google.internal`, which is a syntactically valid domain but resolves to the `169.254.169.254` cloud metadata address) - that's what step 2 is for, which is why saving alone is not the full protection.
+The schema cannot catch a domain that resolves to a private address.
+For example, `metadata.google.internal` is a valid domain that resolves to the cloud metadata address `169.254.169.254`.
+The send-time check in step 2 catches these.
 
-Not using zod for this input, but still on the server? `new WebhookUrlValidator().validate(rawUrl)` does the same check directly, returning a `URL` or throwing `WebhookUrlValidationError`.
+On the server without zod, `new WebhookUrlValidator().validate(rawUrl)` runs the same check and returns a `URL` or throws `WebhookUrlValidationError`.
 
-### 2. Sending a webhook
+### 2. When sending a webhook
 
-Use `WebhookUrlValidator.fetch` to actually deliver, every time an event fires - not just once at registration. It re-runs the sync checks, resolves the hostname, validates every resolved IP (catching a hostname that resolved to a safe address when saved but an internal one now, or that has a mix of safe and unsafe A/AAAA records), and only then makes the request, rejecting redirects instead of following them.
-
-The request resolves the hostname again when it connects, so a DNS server that answers with a public address for the check and an internal one for the connection can still get through. If attacker-controlled DNS is in your threat model, send webhook traffic through an egress proxy that enforces the blocklist on the connection itself:
+Use `WebhookUrlValidator.fetch` to deliver every event.
+Each call repeats the synchronous checks, resolves the hostname, and rejects the request if any resolved A or AAAA record is a blocked address.
+This catches a hostname that resolved to a public address when saved but resolves to an internal one now.
+Blocked addresses are the IANA special-purpose ranges, such as private, loopback, link-local, carrier-grade NAT, multicast and documentation ranges.
+IPv6 ranges that embed an IPv4 address, such as 6to4 and Teredo, are blocked whole.
+Addresses under the well-known NAT64 prefix `64:ff9b::/96` are checked by their embedded IPv4 address, so DNS64 on IPv6-only hosts keeps working.
+`fetch` then sends the request with `redirect: 'error'`, so it never follows a redirect.
 
 ```ts
 import { WebhookUrlValidator } from '@opengovsg/validators/server/webhook-url'
@@ -118,26 +162,31 @@ export const sendWebhook = async (config: { url: string; events: string[] }, pay
       body: JSON.stringify(payload),
     })
     if (!response.ok) {
-      // the destination is reachable but rejected the request - your usual retry/backoff logic applies
+      // The destination rejected the request. Apply your usual retry and backoff.
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'WebhookUrlValidationError') {
-      // the stored URL is no longer safe to deliver to (e.g. DNS now resolves to a private address),
-      // or the destination responded with a redirect - either way, don't retry; flag or disable the
-      // webhook config, or ask the user for the final destination URL instead of one that redirects
+      // The URL now resolves to a blocked address, or the destination redirected.
+      // Don't retry. Disable the webhook or ask the user for the final destination URL.
     }
     throw error
   }
 }
 ```
 
-There's no separate "validate at save time" step to remember here: `fetch` always validates first, so step 1 exists purely for fast feedback on obviously bad input - `fetch` is what actually enforces the protection, on every delivery. Redirects aren't followed at all - `fetch` rejects them outright with a `WebhookUrlValidationError` telling you to provide the final destination URL, rather than a webhook config silently pointing somewhere it was never validated to reach.
+`fetch` enforces the protection on every delivery, so the save-time check in step 1 only gives earlier feedback.
+A redirect response throws `WebhookUrlValidationError`, which asks for the final destination URL.
 
-Catch `WebhookUrlValidationError` by checking `error.name === 'WebhookUrlValidationError'` rather than `instanceof` - the class is exported as a type only (matching `UrlValidationError` above), so `instanceof` doesn't work when importing from the public entry point.
+`fetch` does not pin the connection to the IP it checked.
+The request resolves the hostname again when it connects, so a DNS server that returns a public address for the check and an internal one for the connection can still get through.
+If attacker-controlled DNS is in your threat model, send webhook traffic through an egress proxy that enforces the blocklist on the connection itself.
+
+Check `error.name === 'WebhookUrlValidationError'` rather than using `instanceof`, because the error class is exported as a type only.
 
 ### Using a different HTTP client
 
-Prefer `WebhookUrlValidator.fetch` by default - it's the only path that can't be used without also getting the redirect protection. If you need a different client (retries, streaming, an existing wrapper with its own interceptors), use `validateAsync` to get the same validation, then make the request yourself:
+Use `WebhookUrlValidator.fetch` unless you need another client, for example for retries, streaming, or an existing wrapper with its own interceptors.
+In that case, call `validateAsync` to run the same checks and then send the request yourself:
 
 ```ts
 import ky from 'ky'
@@ -146,8 +195,11 @@ const validatedUrl = await webhookValidator.validateAsync(config.url)
 const response = await ky.post(validatedUrl, { json: payload, redirect: 'error' })
 ```
 
-You're now responsible for making sure your client actually **rejects** redirects rather than silently following them - clients differ here. `ky` is fetch-based and forwards `redirect: 'error'` straight through, same as the example above. `axios`, by contrast, follows redirects by default and needs explicit configuration (e.g. `maxRedirects: 0`) to stop - check your client's behavior rather than assuming it matches `fetch`'s.
+Your client must then reject redirects itself.
+`ky` passes `redirect: 'error'` through to `fetch`, as above.
+`axios` follows redirects by default and needs `maxRedirects: 0` to stop.
+Check your client's behaviour rather than assuming it matches `fetch`.
 
 ## API reference
 
-The full generated API reference is published to the [starter-kitty docsite](https://opengovsg.github.io/starter-kitty/api/).
+The generated API reference is on the [documentation site](https://kit.open.gov.sg/api/).

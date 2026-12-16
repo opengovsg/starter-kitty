@@ -28,7 +28,7 @@ export interface LogInput {
    * accepted and normalised. Only valid on `warn` / `error`. */
   error?: unknown
   /** Escape-hatch bag merged at the top level of the line. Spread first, so it
-   * can never clobber controlled fields (`action`, `history`, `context`). */
+   * can never clobber controlled fields (`action`, `context`). */
   merged?: Record<string, unknown>
 }
 
@@ -63,13 +63,13 @@ export interface Logger {
   scope(options: { action: string; context?: LogInput['context'] }): Logger
 
   /**
-   * Append `action` to this logger's action path **in place** (mutates).
+   * Replace this logger's `action` **in place** (mutates).
    *
    * ⚠️ Mutation is shared: if this logger is reused across concurrent requests
    * (e.g. a module-level singleton), the scope bleeds between them. Prefer
    * {@link Logger.scope} for request-scoped work.
    *
-   * @param options - `action`: action name to append.
+   * @param options - `action`: the new action name.
    * @returns The same logger instance, for chaining.
    */
   setAction(options: { action: string }): Logger

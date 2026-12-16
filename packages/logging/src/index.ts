@@ -2,7 +2,7 @@
  * A framework-agnostic structured logging core built on
  * {@link https://getpino.io/ | pino}. It standardises a flat, Datadog-aligned
  * newline-delimited JSON wire schema with custom syslog levels, scoped loggers
- * that accumulate an action path, contextual metadata, an oversized-context
+ * that set the current action, contextual metadata, an oversized-context
  * guard, and pluggable error serialisation (a framework-neutral default,
  * overridable via {@link LoggingConfig.serializeError}).
  *
