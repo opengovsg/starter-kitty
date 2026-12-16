@@ -1,5 +1,14 @@
 # @opengovsg/rate-limit
 
+## 0.1.2
+
+### Patch Changes
+
+- [#113](https://github.com/opengovsg/starter-kitty/pull/113) [`a5196cd`](https://github.com/opengovsg/starter-kitty/commit/a5196cddb87788b386208750b79c2ced06bae283) Thanks [@karrui](https://github.com/karrui)! - fix(rate-limit): isolate limiter windows sharing a prefix
+
+  - Redis keys now include the window: `rate-limit:<prefix>:<points>:<duration>:` and `rate-limit-burst:<prefix>:<points>:<duration>:<burstPoints>:<burstDuration>:`. Before this, two limiters from the same factory with no explicit `prefix` shared one counter, so the shorter window kept resetting the stricter one. Existing counters start fresh after the upgrade.
+  - The docs now say to pass a client IP actor through `normalizeIp` before calling the local limiter, so IPv6 clients cannot rotate through their /64 to get a fresh allowance per address.
+
 ## 0.1.1
 
 ### Patch Changes
