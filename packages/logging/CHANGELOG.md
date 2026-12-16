@@ -1,5 +1,13 @@
 # @opengovsg/starter-kitty-logging
 
+## 0.6.1
+
+### Patch Changes
+
+- [#113](https://github.com/opengovsg/starter-kitty/pull/113) [`a5196cd`](https://github.com/opengovsg/starter-kitty/commit/a5196cddb87788b386208750b79c2ced06bae283) Thanks [@karrui](https://github.com/karrui)! - fix(logging): measure the context guard in UTF-8 bytes
+
+  The context guard compared the serialised context's UTF-16 length with the 200,000 cap, but log lines are written as UTF-8. Multi-byte text such as CJK could pass the guard at about 3x the cap and get split by the transport. The guard now measures UTF-8 bytes. Each "Removed context" chunk also stays within the cap after it is re-escaped, and the chunks still reconstruct the original.
+
 ## 0.6.0
 
 ### Minor Changes
