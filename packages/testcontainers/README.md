@@ -14,7 +14,7 @@ pnpm add -D @opengovsg/testcontainers testcontainers zod
 ```
 
 `testcontainers` (10, 11 or 12) and `zod` (`^3.25.0 || ^4.0.0`) are peer dependencies, so the package uses your app's copies.
-`vitest` (`^4.1.0`) is an optional peer dependency, needed only for the `/vitest` subpath.
+`vitest` (`^4.1.0 || ^5.0.0`) is an optional peer dependency, needed only for the `/vitest` subpath.
 The package is ESM-only.
 Import it from ESM code or an ESM-aware bundler or test runner such as Vitest or Next.js.
 
