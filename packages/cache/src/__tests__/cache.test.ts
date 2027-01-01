@@ -21,7 +21,7 @@ const createLoggerStub = () => {
 const setup = (options: { beta?: number; ttl?: number } = {}) => {
   const redis = new FakeRedis()
   const logger = createLoggerStub()
-  const cache = createCache({ client: redis.asClient(), logger })
+  const cache = createCache({ client: redis.asClient(), logger, ttl: 300 })
   const users = cache.define({
     name: 'user',
     key: ['orgId', 'userId'],
@@ -46,7 +46,7 @@ afterEach(() => {
 
 describe('createCache', () => {
   it('rejects a prefix with characters that could act as wildcards', () => {
-    expect(() => createCache({ logger: createLoggerStub(), prefix: 'app*' })).toThrow(TypeError)
+    expect(() => createCache({ logger: createLoggerStub(), ttl: 60, prefix: 'app*' })).toThrow(TypeError)
   })
 
   it.each([0, -1, Number.NaN, Infinity])('rejects a default ttl of %s', ttl => {
@@ -55,7 +55,7 @@ describe('createCache', () => {
 
   it('logs once and caches nothing when no client is given', async () => {
     const logger = createLoggerStub()
-    const cache = createCache({ logger })
+    const cache = createCache({ logger, ttl: 60 })
     const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
     const load = vi.fn(() => ada)
 
@@ -94,11 +94,6 @@ describe('define', () => {
   it.each([0, -1, Number.NaN, Infinity])('rejects a ttl of %s', ttl => {
     const { cache } = setup()
     expect(() => cache.define({ name: 'short', key: [], value: unchecked<string>(), ttl })).toThrow(RangeError)
-  })
-
-  it('rejects an entity without a ttl when the cache has no default', () => {
-    const { cache } = setup()
-    expect(() => cache.define({ name: 'forever', key: [], value: unchecked<string>() })).toThrow(/needs a ttl/)
   })
 
   it('rejects a negative beta', () => {
@@ -184,7 +179,13 @@ describe('get and set', () => {
       stringify: (value: unknown) => `v1|${JSON.stringify(value)}`,
       parse: (text: string) => JSON.parse(text.slice(3)) as unknown,
     }
-    const cache = createCache({ client: redis.asClient(), logger: createLoggerStub(), prefix: 'app:cache', serializer })
+    const cache = createCache({
+      client: redis.asClient(),
+      logger: createLoggerStub(),
+      ttl: 60,
+      prefix: 'app:cache',
+      serializer,
+    })
     const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
 
     await users.set({ userId: 1 }, ada)

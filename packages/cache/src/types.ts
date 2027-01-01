@@ -67,11 +67,10 @@ export interface CreateCacheOptions {
    */
   serializer?: Serializer
   /**
-   * Seconds an entry lives for, for entities that do not set their own
-   * `ttl`. At least 1; fractions are rounded down. There is no built-in
-   * default: without this, every entity must set a `ttl`.
+   * Seconds an entry lives for, unless its entity sets its own `ttl`. At
+   * least 1; fractions are rounded down.
    */
-  ttl?: number
+  ttl: number
 }
 
 /**
@@ -144,10 +143,9 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
    */
   value: CacheValue<V>
   /**
-   * Seconds an entry lives for. At least 1; fractions are rounded down.
-   *
-   * Optional when the cache has a default {@link CreateCacheOptions.ttl | ttl}.
-   * Defining an entity with neither throws.
+   * Seconds an entry lives for, in place of the cache's
+   * {@link CreateCacheOptions.ttl | ttl}. At least 1; fractions are rounded
+   * down.
    */
   ttl?: number
   /**

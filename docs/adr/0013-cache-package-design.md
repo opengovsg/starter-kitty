@@ -140,14 +140,14 @@ values JSON cannot represent. `undefined` is never stored, because JSON
 cannot distinguish it from a missing field. `null` is stored, so callers can
 cache a negative result.
 
-### Every entry expires, with an optional cache-wide default
+### Every entry expires, and the cache's `ttl` is required
 
-An entry's `ttl` comes from the call, then the entity, then the cache's
-default `ttl`. The package has no built-in default, because no single
-duration suits both a feature-flag snapshot and a user profile, and a silent
-default hides the decision. Defining an entity with no `ttl` on a cache with
-no default throws at definition time, which is normally at startup. There
-is no way to store an entry that never expires.
+An entry's `ttl` comes from the call, then the entity, then the cache.
+`createCache` requires a `ttl`, so the compiler rejects a cache without one
+and no entry can be stored without an expiry. The package has no built-in
+default, because no single duration suits both a feature-flag snapshot and
+a user profile, and a silent default hides the decision. Entities override
+the cache's `ttl` only where they differ.
 
 ## Consequences
 

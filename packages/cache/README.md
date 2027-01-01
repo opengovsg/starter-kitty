@@ -27,13 +27,12 @@ import { z } from 'zod'
 import { logger } from '~/logger' // a system logger, for example from @opengovsg/logging
 import { redis } from '~/redis' // your ioredis client
 
-const cache = createCache({ client: redis, logger })
+const cache = createCache({ client: redis, logger, ttl: 300 })
 
 export const userCache = cache.define({
   name: 'user',
   key: ['orgId', 'userId'],
   value: z.object({ id: z.string(), name: z.string() }),
-  ttl: 300,
 })
 
 export const flagsCache = cache.define({
@@ -51,26 +50,19 @@ An entity has these fields:
 | `name`  | Unique within the cache, and part of every key. Letters, digits, `_`, `.` and `-`.                              |
 | `key`   | The ordered attribute names that identify one entry. Use `[]` for an entity with a single entry.                |
 | `value` | The value type: a schema, or `unchecked<T>()`. See [Value types](#value-types).                                 |
-| `ttl`   | Seconds an entry lives for. At least 1. Optional if the cache has a default. See [Expiry](#expiry).             |
+| `ttl`   | Optional. Seconds an entry lives for, in place of the cache's `ttl`. At least 1. See [Expiry](#expiry).         |
 | `beta`  | Optional. How eagerly entries are refreshed before they expire. See [Early refresh](#early-refresh). Default 1. |
 
 ### Expiry
 
-Every entry expires. The `ttl` that applies is the first of these that is set:
+`createCache` requires a `ttl` in seconds, so every entry expires.
+The `ttl` that applies is the first of these that is set:
 
 1. The `ttl` passed to a single `set` or `wrap` call.
 2. The entity's `ttl`.
-3. The cache's default `ttl`, passed to `createCache`.
+3. The cache's `ttl`.
 
-```ts
-const cache = createCache({ client: redis, logger, ttl: 300 })
-
-const userCache = cache.define({ name: 'user', key: ['userId'], value: userSchema }) // 300 seconds
-const otpCache = cache.define({ name: 'otp', key: ['userId'], value: otpSchema, ttl: 60 }) // 60 seconds
-```
-
-The package has no built-in default.
-Defining an entity without a `ttl` on a cache that has no default throws, so a forgotten `ttl` fails at startup and never produces an entry that lives forever.
+In the setup above, users expire after the cache's 300 seconds and feature flags after their own 60.
 
 ### Logging
 
@@ -144,7 +136,7 @@ You can instead pass a serializer that preserves them:
 ```ts
 import superjson from 'superjson'
 
-const cache = createCache({ client: redis, logger, serializer: superjson })
+const cache = createCache({ client: redis, logger, ttl: 300, serializer: superjson })
 ```
 
 ## Early refresh

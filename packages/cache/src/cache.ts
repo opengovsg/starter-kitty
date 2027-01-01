@@ -90,7 +90,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
   if (!PREFIX_PATTERN.test(prefix)) {
     throw new TypeError(`Cache prefix "${prefix}" may only contain letters, digits, "_", ".", "-" and ":"`)
   }
-  const cacheTtl = options.ttl === undefined ? undefined : toTtl(`Cache "${prefix}"`, options.ttl)
+  const cacheTtl = toTtl(`Cache "${prefix}"`, options.ttl)
   if (!client) {
     logger.error({ message: 'No Redis client configured, so nothing will be cached', context: { prefix } })
   }
@@ -133,11 +133,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
       throw new RangeError(`Cache entity "${name}" needs a beta of 0 or more, but got ${beta}`)
     }
     const owner = `Cache entity "${name}"`
-    const entityTtl = definition.ttl === undefined ? cacheTtl : toTtl(owner, definition.ttl)
-    if (entityTtl === undefined) {
-      throw new TypeError(`${owner} needs a ttl, because the cache has no default ttl`)
-    }
-    const defaultTtl = entityTtl
+    const defaultTtl = definition.ttl === undefined ? cacheTtl : toTtl(owner, definition.ttl)
     names.add(name)
 
     const context = { prefix, entity: name }

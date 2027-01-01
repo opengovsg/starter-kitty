@@ -26,14 +26,14 @@ import { z } from 'zod'
 import { logger } from '~/logger' // a base/system logger
 import { redis } from '~/redis' // your ioredis client
 
-const cache = createCache({ client: redis, logger })
+// `ttl` is the default lifetime of an entry, in seconds.
+const cache = createCache({ client: redis, logger, ttl: 300 })
 
 // Values read from Redis are validated against the schema.
 export const userCache = cache.define({
   name: 'user',
   key: ['orgId', 'userId'],
   value: z.object({ id: z.string(), name: z.string() }),
-  ttl: 300, // seconds
 })
 
 // Without a schema, declare the type with `unchecked`.
@@ -41,22 +41,9 @@ export const flagsCache = cache.define({
   name: 'feature-flags',
   key: [],
   value: unchecked<Record<string, boolean>>(),
-  ttl: 60,
+  ttl: 60, // in place of the cache's 300 seconds
 })
 ```
-
-Pass `ttl` to `createCache` to set a default for entities that do not set
-their own:
-
-```javascript
-const cache = createCache({ client: redis, logger, ttl: 300 })
-
-// Expires after the cache default of 300 seconds.
-export const teamCache = cache.define({ name: 'team', key: ['teamId'], value: teamSchema })
-```
-
-An entity must get a `ttl` from one of the two. Defining one with neither
-throws.
 
 When `client` is omitted, nothing is cached and every loader runs. This is
 suitable for tests and local development.

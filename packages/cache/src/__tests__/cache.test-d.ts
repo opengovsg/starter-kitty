@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { type CacheEntity, createCache, unchecked } from '../index.js'
 
 const logger = { warn: () => undefined, error: () => undefined }
-const cache = createCache({ logger })
+const cache = createCache({ logger, ttl: 60 })
 
 interface User {
   id: string
@@ -57,6 +57,12 @@ describe('entity types', () => {
     const settings = cache.define({ name: 'f', key: [], value: unchecked<{ theme: string }>(), ttl: 60 })
     expectTypeOf(settings).toEqualTypeOf<CacheEntity<never, { theme: string }>>()
     await settings.get({})
+  })
+
+  it('requires a ttl for the cache and not for an entity', () => {
+    // @ts-expect-error ttl is missing
+    createCache({ logger })
+    cache.define({ name: 'h', key: ['id'], value: unchecked<User>() })
   })
 
   it('rejects key attributes that are not string literals', () => {

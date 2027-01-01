@@ -55,7 +55,7 @@ describe('cache against a real Redis', () => {
     const setup = () => {
       const logger = createLoggerStub()
       const prefix = `test-${randomUUID()}`
-      const cache = createCache({ client, logger, prefix })
+      const cache = createCache({ client, logger, ttl: 300, prefix })
       return { logger, prefix, cache }
     }
 
@@ -140,7 +140,7 @@ describe('cache against a real Redis', () => {
     const logger = createLoggerStub()
     const client = IOREDIS_VERSIONS[0]!.createClient(connection)
     await client.ping()
-    const cache = createCache({ client, logger, prefix: `test-${randomUUID()}` })
+    const cache = createCache({ client, logger, ttl: 300, prefix: `test-${randomUUID()}` })
     const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
 
     client.disconnect()

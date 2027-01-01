@@ -56,7 +56,7 @@ export interface CreateCacheOptions {
     logger: Logger;
     prefix?: string;
     serializer?: Serializer;
-    ttl?: number;
+    ttl: number;
 }
 
 // @public
