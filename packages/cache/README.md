@@ -145,11 +145,11 @@ Without early refresh, a popular entry expires and every request that arrives be
 This is the thundering herd, or cache stampede.
 
 `wrap` avoids it with probabilistic early expiration ([XFetch](https://cseweb.ucsd.edu/~avattani/papers/cache_stampede.pdf)).
-Each entry records how long its loader took.
+Each entry records its `expiry` time and its `cost`, which is how long its loader took in milliseconds.
 On each read of a cached entry, `wrap` refreshes it early if
 
 ```
-now - loadDuration * beta * ln(random()) >= expiresAt
+now - cost * beta * ln(random()) >= expiry
 ```
 
 The chance is close to zero for most of an entry's life and rises steeply just before expiry.

@@ -60,9 +60,9 @@ infer some type arguments while accepting others.
 ### Probabilistic early expiration, computed by the caller
 
 `wrap` implements XFetch (Vattani, Chierichetti and Lowenstein, 2015).
-Each entry is stored in an envelope with its expiry time and the duration of
-its last load. A read refreshes early when
-`now - loadDuration * beta * ln(random()) >= expiresAt`.
+Each entry is stored in an envelope with its `expiry` time and its `cost`,
+the duration of its last load. A read refreshes early when
+`now - cost * beta * ln(random()) >= expiry`.
 
 The alternatives considered were:
 
