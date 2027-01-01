@@ -27,7 +27,7 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
     beta?: number;
     key: LiteralKey<K>;
     name: string;
-    ttl: number;
+    ttl?: number;
     value: CacheValue<V>;
 }
 
@@ -56,6 +56,7 @@ export interface CreateCacheOptions {
     logger: Logger;
     prefix?: string;
     serializer?: Serializer;
+    ttl?: number;
 }
 
 // @public

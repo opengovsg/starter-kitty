@@ -51,8 +51,28 @@ An entity has these fields:
 | `name`  | Unique within the cache, and part of every key. Letters, digits, `_`, `.` and `-`.                              |
 | `key`   | The ordered attribute names that identify one entry. Use `[]` for an entity with a single entry.                |
 | `value` | The value type: a schema, or `unchecked<T>()`. See [Value types](#value-types).                                 |
-| `ttl`   | Seconds an entry lives for. At least 1.                                                                         |
+| `ttl`   | Seconds an entry lives for. At least 1. Optional if the cache has a default. See [Expiry](#expiry).             |
 | `beta`  | Optional. How eagerly entries are refreshed before they expire. See [Early refresh](#early-refresh). Default 1. |
+
+### Expiry
+
+Every entry expires. The `ttl` that applies is the first of these that is set:
+
+1. The `ttl` passed to a single `set` or `wrap` call.
+2. The entity's `ttl`.
+3. The cache's default `ttl`, passed to `createCache`.
+
+```ts
+const cache = createCache({ client: redis, logger, ttl: 300 })
+
+const userCache = cache.define({ name: 'user', key: ['userId'], value: userSchema }) // 300 seconds
+const otpCache = cache.define({ name: 'otp', key: ['userId'], value: otpSchema, ttl: 60 }) // 60 seconds
+```
+
+The package has no built-in default.
+Defining an entity without a `ttl` on a cache that has no default throws, so a forgotten `ttl` fails at startup and never produces an entry that lives forever.
+
+### Logging
 
 `logger` is any object with `warn` and `error` methods that take `{ message, context?, error? }`.
 An `@opengovsg/logging` logger fits.

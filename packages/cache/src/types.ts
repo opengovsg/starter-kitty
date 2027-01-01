@@ -66,6 +66,12 @@ export interface CreateCacheOptions {
    * @defaultValue `JSON`
    */
   serializer?: Serializer
+  /**
+   * Seconds an entry lives for, for entities that do not set their own
+   * `ttl`. At least 1; fractions are rounded down. There is no built-in
+   * default: without this, every entity must set a `ttl`.
+   */
+  ttl?: number
 }
 
 /**
@@ -137,8 +143,13 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
    * schema, or {@link unchecked}.
    */
   value: CacheValue<V>
-  /** Seconds an entry lives for. At least 1; fractions are rounded down. */
-  ttl: number
+  /**
+   * Seconds an entry lives for. At least 1; fractions are rounded down.
+   *
+   * Optional when the cache has a default {@link CreateCacheOptions.ttl | ttl}.
+   * Defining an entity with neither throws.
+   */
+  ttl?: number
   /**
    * How eagerly {@link CacheEntity.wrap | wrap} refreshes an entry
    * before it expires. `1` is the standard setting. Higher values refresh

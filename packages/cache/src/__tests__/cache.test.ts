@@ -49,6 +49,10 @@ describe('createCache', () => {
     expect(() => createCache({ logger: createLoggerStub(), prefix: 'app*' })).toThrow(TypeError)
   })
 
+  it.each([0, -1, Number.NaN, Infinity])('rejects a default ttl of %s', ttl => {
+    expect(() => createCache({ logger: createLoggerStub(), ttl })).toThrow(RangeError)
+  })
+
   it('logs once and caches nothing when no client is given', async () => {
     const logger = createLoggerStub()
     const cache = createCache({ logger })
@@ -92,6 +96,11 @@ describe('define', () => {
     expect(() => cache.define({ name: 'short', key: [], value: unchecked<string>(), ttl })).toThrow(RangeError)
   })
 
+  it('rejects an entity without a ttl when the cache has no default', () => {
+    const { cache } = setup()
+    expect(() => cache.define({ name: 'forever', key: [], value: unchecked<string>() })).toThrow(/needs a ttl/)
+  })
+
   it('rejects a negative beta', () => {
     const { cache } = setup()
     expect(() => cache.define({ name: 'eager', key: [], value: unchecked<string>(), ttl: 60, beta: -1 })).toThrow(
@@ -125,6 +134,24 @@ describe('get and set', () => {
     expect(await users.get(id)).toEqual(ada)
     vi.advanceTimersByTime(1)
     expect(await users.get(id)).toBeUndefined()
+  })
+
+  it('uses the cache default ttl for an entity without its own', async () => {
+    const redis = new FakeRedis()
+    const cache = createCache({ client: redis.asClient(), logger: createLoggerStub(), ttl: 30 })
+    const inherits = cache.define({ name: 'inherits', key: ['id'], value: unchecked<string>() })
+    const overrides = cache.define({ name: 'overrides', key: ['id'], value: unchecked<string>(), ttl: 90 })
+
+    await inherits.set({ id: 1 }, 'a')
+    await overrides.set({ id: 1 }, 'b')
+
+    vi.advanceTimersByTime(29_999)
+    expect(await inherits.get({ id: 1 })).toBe('a')
+    vi.advanceTimersByTime(1)
+    expect(await inherits.get({ id: 1 })).toBeUndefined()
+    expect(await overrides.get({ id: 1 })).toBe('b')
+    vi.advanceTimersByTime(60_000)
+    expect(await overrides.get({ id: 1 })).toBeUndefined()
   })
 
   it('uses a per-call ttl in place of the entity ttl', async () => {

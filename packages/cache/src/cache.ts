@@ -59,9 +59,9 @@ const isEnvelope = (input: unknown): input is Envelope =>
 
 const isSchema = <V>(value: CacheValue<V>): value is StandardSchemaV1<V> => '~standard' in value
 
-const toTtl = (entity: string, ttl: number): number => {
+const toTtl = (owner: string, ttl: number): number => {
   if (!Number.isFinite(ttl) || ttl < 1) {
-    throw new RangeError(`Cache entity "${entity}" needs a ttl of at least 1 second, but got ${ttl}`)
+    throw new RangeError(`${owner} needs a ttl of at least 1 second, but got ${ttl}`)
   }
   return Math.floor(ttl)
 }
@@ -90,6 +90,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
   if (!PREFIX_PATTERN.test(prefix)) {
     throw new TypeError(`Cache prefix "${prefix}" may only contain letters, digits, "_", ".", "-" and ":"`)
   }
+  const cacheTtl = options.ttl === undefined ? undefined : toTtl(`Cache "${prefix}"`, options.ttl)
   if (!client) {
     logger.error({ message: 'No Redis client configured, so nothing will be cached', context: { prefix } })
   }
@@ -131,7 +132,12 @@ export const createCache = (options: CreateCacheOptions): Cache => {
     if (!Number.isFinite(beta) || beta < 0) {
       throw new RangeError(`Cache entity "${name}" needs a beta of 0 or more, but got ${beta}`)
     }
-    const defaultTtl = toTtl(name, definition.ttl)
+    const owner = `Cache entity "${name}"`
+    const entityTtl = definition.ttl === undefined ? cacheTtl : toTtl(owner, definition.ttl)
+    if (entityTtl === undefined) {
+      throw new TypeError(`${owner} needs a ttl, because the cache has no default ttl`)
+    }
+    const defaultTtl = entityTtl
     names.add(name)
 
     const context = { prefix, entity: name }
@@ -238,7 +244,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
 
       async set(id, value, writeOptions?: CacheWriteOptions) {
         const key = keyOf(id)
-        const ttl = writeOptions?.ttl === undefined ? defaultTtl : toTtl(name, writeOptions.ttl)
+        const ttl = writeOptions?.ttl === undefined ? defaultTtl : toTtl(owner, writeOptions.ttl)
         const redis = usableClient(name)
         if (!redis) return
         await write(redis, key, value, ttl, 0)
@@ -246,7 +252,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
 
       async wrap(id, load, writeOptions?: CacheWriteOptions) {
         const key = keyOf(id)
-        const ttl = writeOptions?.ttl === undefined ? defaultTtl : toTtl(name, writeOptions.ttl)
+        const ttl = writeOptions?.ttl === undefined ? defaultTtl : toTtl(owner, writeOptions.ttl)
         const redis = usableClient(name)
         if (!redis) return loadAndStore(key, load, ttl, null)
 
