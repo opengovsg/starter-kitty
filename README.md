@@ -8,6 +8,7 @@ Each package handles a task that is easy to get subtly wrong, such as validating
 - [`@opengovsg/validators`](./packages/validators/): zod validators that block path traversal, open redirects, XSS and SSRF.
 - [`@opengovsg/logging`](./packages/logging/): structured pino logging with a Datadog-aligned wire schema and typed audit events.
 - [`@opengovsg/rate-limit`](./packages/rate-limit/): Redis-backed rate limiting with an in-memory fallback.
+- [`@opengovsg/cache`](./packages/cache/): typed Redis caching that refreshes entries early to avoid cache stampedes.
 - [`@opengovsg/testcontainers`](./packages/testcontainers/): Postgres and Redis test containers with Vitest wiring.
 
 Each package's README covers installation and usage.
@@ -24,7 +25,7 @@ pnpm test
 pnpm lint
 ```
 
-The `testcontainers` and `rate-limit` test suites start Docker containers, so they need a running Docker daemon.
+The `testcontainers`, `rate-limit` and `cache` test suites start Docker containers, so they need a running Docker daemon.
 
 ## Releasing
 

@@ -15,6 +15,7 @@
   "license": "ISC",
   "devDependencies": {
     "@microsoft/api-documenter": "7.23.38",
+    "@opengovsg/cache": "workspace:*",
     "@opengovsg/logging": "workspace:*",
     "@opengovsg/rate-limit": "workspace:*",
     "@opengovsg/testcontainers": "workspace:*",

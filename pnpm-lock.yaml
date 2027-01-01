@@ -47,6 +47,9 @@ importers:
       '@microsoft/api-documenter':
         specifier: 7.23.38
         version: 7.23.38(@types/node@20.19.43)
+      '@opengovsg/cache':
+        specifier: workspace:*
+        version: link:../../packages/cache
       '@opengovsg/logging':
         specifier: workspace:*
         version: link:../../packages/logging
@@ -65,6 +68,45 @@ importers:
       vue:
         specifier: ^3.5.42
         version: 3.5.47(typescript@6.0.3)
+
+  packages/cache:
+    devDependencies:
+      '@microsoft/api-extractor':
+        specifier: ^7.58.9
+        version: 7.58.13(@types/node@20.19.43)
+      '@opengovsg/eslint-config-starter-kitty':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@opengovsg/prettier-config-starter-kitty':
+        specifier: workspace:*
+        version: link:../prettier-config
+      '@opengovsg/testcontainers':
+        specifier: workspace:*
+        version: link:../testcontainers
+      '@swc/core':
+        specifier: ^1.6.13
+        version: 1.16.30
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      ioredis:
+        specifier: ^5.8.2
+        version: 5.11.1
+      ioredis-v6:
+        specifier: npm:ioredis@^6.1.1
+        version: ioredis@6.2.0
+      testcontainers:
+        specifier: ^12.0.4
+        version: 12.2.3(bare-buffer@3.7.4)
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.12(@types/node@20.19.43)(vite@7.3.8(@types/node@20.19.43)(yaml@2.9.1))
+      zod:
+        specifier: ^3.25.0 || ^4.0.0
+        version: 4.6.7
 
   packages/eslint-config:
     devDependencies:
