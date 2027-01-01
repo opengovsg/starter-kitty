@@ -1,16 +1,13 @@
 import { buildKey, buildPattern } from './key.js'
-import type { StandardSchemaV1 } from './standard-schema.js'
 import type {
   Cache,
   CacheEntity,
   CacheEntityOptions,
   CacheId,
-  CacheSchema,
   CacheWriteOptions,
   CreateCacheOptions,
   RedisClient,
   Serializer,
-  UncheckedSchema,
 } from './types.js'
 
 const DEFAULT_PREFIX = 'cache'
@@ -19,21 +16,6 @@ const SCAN_COUNT = 100
 
 const PREFIX_PATTERN = /^[\w.:-]+$/
 const NAME_PATTERN = /^[\w.-]+$/
-
-const UNCHECKED = Object.freeze({}) as UncheckedSchema<never>
-
-/**
- * Declares an entity's value type without validating what is read from
- * Redis.
- *
- * Use it when no schema is available. The type is then a promise the
- * compiler cannot check: an entry written by an older version of your app,
- * or by anything else that shares the key, is returned as it is. Prefer a
- * schema where the shape of a value can change between releases.
- *
- * @public
- */
-export const unchecked = <V>(): UncheckedSchema<V> => UNCHECKED
 
 /** What is stored in Redis for one entry. */
 interface Envelope {
@@ -53,8 +35,6 @@ const isEnvelope = (input: unknown): input is Envelope =>
   'cost' in input &&
   typeof input.expiry === 'number' &&
   typeof input.cost === 'number'
-
-const isSchema = <V>(value: CacheSchema<V>): value is StandardSchemaV1<V> => '~standard' in value
 
 const toTtl = (owner: string, ttl: number): number => {
   if (!Number.isFinite(ttl) || ttl < 1) {
@@ -137,8 +117,6 @@ export const createCache = (options: CreateCacheOptions): Cache => {
     const keyOf = (id: CacheId<K[number]>) => buildKey(prefix, name, attributes, id)
 
     const validate = async (input: unknown): Promise<{ ok: true; value: V } | { ok: false }> => {
-      // Without a schema the declared type is trusted.
-      if (!isSchema(schema)) return { ok: true, value: input as V }
       const result = await schema['~standard'].validate(input)
       if (result.issues) {
         logger.warn({

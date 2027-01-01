@@ -88,27 +88,6 @@ export type CacheKeyValue = string | number
  */
 export type CacheId<K extends string> = { readonly [P in K]: CacheKeyValue }
 
-declare const uncheckedBrand: unique symbol
-
-/**
- * Declares an entity's value type without validating what is read from Redis.
- * Created with {@link unchecked}.
- *
- * @public
- */
-export interface UncheckedSchema<V> {
-  readonly [uncheckedBrand]: V
-}
-
-/**
- * How an entity declares the type of its values: a
- * {@link StandardSchemaV1 | Standard Schema} that every value read from Redis
- * is validated against, or {@link unchecked} to trust what is stored.
- *
- * @public
- */
-export type CacheSchema<V> = StandardSchemaV1<V> | UncheckedSchema<V>
-
 /**
  * Resolves to `K` when every key attribute is a distinct string literal, and
  * to an error message otherwise.
@@ -138,10 +117,11 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
    */
   key: LiteralKey<K>
   /**
-   * The type of the entity's values: a Standard Schema, such as a zod
-   * schema, or {@link unchecked}.
+   * A {@link StandardSchemaV1 | Standard Schema}, such as a zod schema. It
+   * gives the entity its value type, and every value read from Redis is
+   * validated against it.
    */
-  schema: CacheSchema<V>
+  schema: StandardSchemaV1<V>
   /**
    * Seconds an entry lives for, in place of the cache's
    * {@link CreateCacheOptions.ttl | ttl}. At least 1; fractions are rounded

@@ -21,7 +21,7 @@ Create one cache with your app's Redis client, then define an entity for each ki
 
 ```ts
 // src/cache.ts
-import { createCache, unchecked } from '@opengovsg/cache'
+import { createCache } from '@opengovsg/cache'
 import { z } from 'zod'
 
 import { logger } from '~/logger' // a system logger, for example from @opengovsg/logging
@@ -38,7 +38,7 @@ export const userCache = cache.define({
 export const flagsCache = cache.define({
   name: 'feature-flags',
   key: [],
-  schema: unchecked<Record<string, boolean>>(),
+  schema: z.record(z.string(), z.boolean()),
   ttl: 60,
 })
 ```
@@ -49,7 +49,7 @@ An entity has these fields:
 | -------- | --------------------------------------------------------------------------------------------------------------- |
 | `name`   | Unique within the cache, and part of every key. Letters, digits, `_`, `.` and `-`.                              |
 | `key`    | The ordered attribute names that identify one entry. Use `[]` for an entity with a single entry.                |
-| `schema` | The value type: a schema, or `unchecked<T>()`. See [Value types](#value-types).                                 |
+| `schema` | A schema for the entity's values, such as a zod schema. See [Value types](#value-types).                        |
 | `ttl`    | Optional. Seconds an entry lives for, in place of the cache's `ttl`. At least 1. See [Expiry](#expiry).         |
 | `beta`   | Optional. How eagerly entries are refreshed before they expire. See [Early refresh](#early-refresh). Default 1. |
 
@@ -118,16 +118,11 @@ If you invalidate after a write to your database, commit the write first, then i
 
 ## Value types
 
-`schema` decides what type the entity's values have, and whether values read from Redis are checked.
-
-**A schema** validates every value read from Redis.
+`schema` gives an entity its value type, and every value read from Redis is validated against it.
 Any [Standard Schema](https://standardschema.dev) works, which includes zod, Valibot and ArkType.
+
 A stored value that fails validation is logged and treated as a miss, then reloaded.
 This matters when you deploy a release that changes a value's shape while entries written by the old release are still in Redis.
-
-**`unchecked<T>()`** declares the type and trusts what is stored.
-Use it when you have no schema.
-When the shape of such a value changes, rename the entity (for example `user` to `user-v2`) so that the new release does not read old entries.
 
 Values are stored as JSON by default, so a `Date` comes back as a string and a `Map` as `{}`.
 A schema that converts on read, such as `z.coerce.date()`, restores them.

@@ -19,7 +19,7 @@ each kind of value:
 
 ```javascript
 // src/cache.ts
-import { createCache, unchecked } from '@opengovsg/cache'
+import { createCache } from '@opengovsg/cache'
 import { z } from 'zod'
 
 // Recommended to use `@opengovsg/logging`.
@@ -36,11 +36,10 @@ export const userCache = cache.define({
   schema: z.object({ id: z.string(), name: z.string() }),
 })
 
-// Without a schema, declare the type with `unchecked`.
 export const flagsCache = cache.define({
   name: 'feature-flags',
   key: [],
-  schema: unchecked<Record<string, boolean>>(),
+  schema: z.record(z.string(), z.boolean()),
   ttl: 60, // in place of the cache's 300 seconds
 })
 ```

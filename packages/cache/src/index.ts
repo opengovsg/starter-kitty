@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 
-export { createCache, unchecked } from './cache.js'
+export { createCache } from './cache.js'
 export type { StandardSchemaV1, StandardSchemaV1Result } from './standard-schema.js'
 export type {
   Cache,
@@ -21,12 +21,10 @@ export type {
   CacheEntityOptions,
   CacheId,
   CacheKeyValue,
-  CacheSchema,
   CacheWriteOptions,
   CreateCacheOptions,
   LiteralKey,
   Logger,
   RedisClient,
   Serializer,
-  UncheckedSchema,
 } from './types.js'

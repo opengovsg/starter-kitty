@@ -40,22 +40,21 @@ entity's value.
 A cache rejects a second entity with the same name. Two definitions that
 shared a name would share keys while possibly disagreeing on the value type.
 
-### `schema` is a Standard Schema or an explicit `unchecked<T>()`
+### `schema` is a Standard Schema, and is required
 
 A type parameter alone would be a promise the compiler cannot check, since
 Redis may hold entries written by an older release. `schema` therefore takes
-either a [Standard Schema](https://standardschema.dev), against which every
-value read from Redis is validated, or `unchecked<T>()`, which declares the
-type and makes the absence of validation visible at the definition.
+a [Standard Schema](https://standardschema.dev), which gives the entity its
+value type and validates every value read from Redis. A value that fails
+validation is logged and treated as a miss, so it is reloaded and
+overwritten.
 
 The Standard Schema interface is declared inline, which the specification
 encourages, so the package has no runtime dependency and works with zod,
-Valibot and ArkType. A value that fails validation is logged and treated as
-a miss, so it is reloaded and overwritten.
+Valibot and ArkType.
 
-Using one field for both also sidesteps a TypeScript limitation: `K` must be
-inferred from `key` while `V` is given explicitly, and TypeScript cannot
-infer some type arguments while accepting others.
+There is no way to declare a value type without validation. Adding an
+escape hatch later would not break callers, but removing one would.
 
 ### Probabilistic early expiration, computed by the caller
 
@@ -152,7 +151,7 @@ the cache's `ttl` only where they differ.
 ## Consequences
 
 - A call site cannot read or write an entity with the wrong key shape or
-  value type, and with a schema this also holds for data already in Redis.
+  value type, and the schema enforces the same for data already in Redis.
 - Early refresh adds no Redis commands. Each entry is a few dozen bytes
   larger for its envelope.
 - Entries written before a change to the envelope format are treated as

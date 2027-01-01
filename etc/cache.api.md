@@ -27,7 +27,7 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
     beta?: number;
     key: LiteralKey<K>;
     name: string;
-    schema: CacheSchema<V>;
+    schema: StandardSchemaV1<V>;
     ttl?: number;
 }
 
@@ -38,9 +38,6 @@ export type CacheId<K extends string> = {
 
 // @public
 export type CacheKeyValue = string | number;
-
-// @public
-export type CacheSchema<V> = StandardSchemaV1<V> | UncheckedSchema<V>;
 
 // @public
 export interface CacheWriteOptions {
@@ -112,14 +109,5 @@ export type StandardSchemaV1Result<Output> = {
         readonly message: string;
     }>;
 };
-
-// @public
-export const unchecked: <V>() => UncheckedSchema<V>;
-
-// @public
-export interface UncheckedSchema<V> {
-    // (undocumented)
-    readonly [uncheckedBrand]: V;
-}
 
 ```
