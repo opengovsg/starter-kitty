@@ -60,11 +60,11 @@ Log lines name the entity but never the key, because keys often hold user IDs.
 
 ## Reading and writing
 
-Most code only needs `getOrSet`.
+Most code only needs `wrap`.
 It returns the cached value, or calls your loader and caches the result:
 
 ```ts
-const user = await userCache.getOrSet({ orgId, userId }, () => db.user.findUniqueOrThrow({ where: { id: userId } }))
+const user = await userCache.wrap({ orgId, userId }, () => db.user.findUniqueOrThrow({ where: { id: userId } }))
 ```
 
 The compiler rejects an ID with a missing or unknown attribute, and a loader that returns the wrong type.
@@ -82,7 +82,7 @@ userCache.key({ orgId, userId }) // 'cache:user:<orgId>:<userId>'
 `null` is cached like any other value, so you can cache "not found".
 `undefined` is never stored: a loader that returns `undefined` runs again on the next call.
 
-Concurrent `getOrSet` calls for the same entry in one process share a single loader call.
+Concurrent `wrap` calls for the same entry in one process share a single loader call.
 
 ## Invalidating
 
@@ -132,9 +132,9 @@ const cache = createCache({ client: redis, logger, serializer: superjson })
 Without early refresh, a popular entry expires and every request that arrives before the first reload finishes runs the loader.
 This is the thundering herd, or cache stampede.
 
-`getOrSet` avoids it with probabilistic early expiration ([XFetch](https://cseweb.ucsd.edu/~avattani/papers/cache_stampede.pdf)).
+`wrap` avoids it with probabilistic early expiration ([XFetch](https://cseweb.ucsd.edu/~avattani/papers/cache_stampede.pdf)).
 Each entry records how long its loader took.
-On each read of a cached entry, `getOrSet` refreshes it early if
+On each read of a cached entry, `wrap` refreshes it early if
 
 ```
 now - loadDuration * beta * ln(random()) >= expiresAt
@@ -145,18 +145,18 @@ Entries that are slow to load start refreshing earlier.
 Because each call draws its own random number, one call usually refreshes the entry and restarts its TTL while the rest keep using the cached value.
 
 The call that refreshes waits for the loader.
-If the loader fails during an early refresh, `getOrSet` logs a warning and returns the value that is still cached.
+If the loader fails during an early refresh, `wrap` logs a warning and returns the value that is still cached.
 
 `beta` tunes this per entity.
 The default of `1` suits most cases, a higher value refreshes earlier, and `0` turns early refresh off.
-Only `getOrSet` refreshes early.
-An entry written with `set` records no load duration, so it is not refreshed early until a `getOrSet` reloads it.
+Only `wrap` refreshes early.
+An entry written with `set` records no load duration, so it is not refreshed early until a `wrap` reloads it.
 
 ## When Redis is unavailable
 
 The cache never takes your app down with Redis.
 
-- `get` returns `undefined`, `set` does nothing, and `getOrSet` calls the loader on every call.
+- `get` returns `undefined`, `set` does nothing, and `wrap` calls the loader on every call.
   Each failure logs a warning.
   Your database then takes the full load, so alert on these warnings.
 - While the client is connecting or reconnecting, the cache skips Redis instead of queueing commands behind the outage, and logs `"Cache bypassed because Redis is not ready"`.
@@ -166,7 +166,7 @@ The cache never takes your app down with Redis.
 A Redis server that accepts connections but stops answering still blocks reads until ioredis gives up.
 Set [`commandTimeout`](https://redis.github.io/ioredis/interfaces/CommonRedisOptions.html#commandTimeout) on your client to bound that wait.
 
-If you omit `client`, nothing is cached and every `getOrSet` calls its loader.
+If you omit `client`, nothing is cached and every `wrap` calls its loader.
 The cache logs one error at creation.
 That works for tests and local development.
 

@@ -44,7 +44,7 @@ export interface CreateCacheOptions {
   /**
    * The Redis client that stores cached values. When absent or `null`,
    * nothing is cached: reads miss, writes are skipped and
-   * {@link CacheEntity.getOrSet | getOrSet} calls its loader every time.
+   * {@link CacheEntity.wrap | wrap} calls its loader every time.
    */
   client?: RedisClient | null
   /**
@@ -140,7 +140,7 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
   /** Seconds an entry lives for. At least 1; fractions are rounded down. */
   ttl: number
   /**
-   * How eagerly {@link CacheEntity.getOrSet | getOrSet} refreshes an entry
+   * How eagerly {@link CacheEntity.wrap | wrap} refreshes an entry
    * before it expires. `1` is the standard setting. Higher values refresh
    * earlier, and `0` turns early refresh off.
    *
@@ -189,7 +189,7 @@ export interface CacheEntity<K extends string, V> {
    * Concurrent calls for the same entry in one process share one `load`.
    * When Redis cannot be reached, `load` runs on every call.
    */
-  getOrSet(id: CacheId<K>, load: () => V | Promise<V>, options?: CacheWriteOptions): Promise<V>
+  wrap(id: CacheId<K>, load: () => V | Promise<V>, options?: CacheWriteOptions): Promise<V>
   /**
    * Deletes one entry. Throws if Redis fails, because a missed deletion
    * leaves a stale entry being served.

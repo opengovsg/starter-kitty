@@ -41,8 +41,8 @@ describe('entity types', () => {
     // @ts-expect-error name is missing
     await users.set({ userId: 1 }, { id: '1' })
     // @ts-expect-error the loader must resolve with a User
-    await users.getOrSet({ userId: 1 }, () => Promise.resolve({ id: 1 }))
-    expectTypeOf(users.getOrSet({ userId: 1 }, () => ({ id: '1', name: 'Ada' }))).resolves.toEqualTypeOf<User>()
+    await users.wrap({ userId: 1 }, () => Promise.resolve({ id: 1 }))
+    expectTypeOf(users.wrap({ userId: 1 }, () => ({ id: '1', name: 'Ada' }))).resolves.toEqualTypeOf<User>()
   })
 
   it('accepts any subset of the key attributes for invalidation', async () => {

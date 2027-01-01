@@ -244,7 +244,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
         await write(redis, key, value, ttl, 0)
       },
 
-      async getOrSet(id, load, writeOptions?: CacheWriteOptions) {
+      async wrap(id, load, writeOptions?: CacheWriteOptions) {
         const key = keyOf(id)
         const ttl = writeOptions?.ttl === undefined ? defaultTtl : toTtl(name, writeOptions.ttl)
         const redis = usableClient(name)

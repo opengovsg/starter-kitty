@@ -101,8 +101,8 @@ describe('cache against a real Redis', () => {
       })
       const load = vi.fn(() => Promise.resolve(ada))
 
-      expect(await users.getOrSet({ userId: 1 }, load)).toEqual(ada)
-      expect(await users.getOrSet({ userId: 1 }, load)).toEqual(ada)
+      expect(await users.wrap({ userId: 1 }, load)).toEqual(ada)
+      expect(await users.wrap({ userId: 1 }, load)).toEqual(ada)
       expect(load).toHaveBeenCalledTimes(1)
     })
 
@@ -146,7 +146,7 @@ describe('cache against a real Redis', () => {
     client.disconnect()
     await vi.waitFor(() => expect(client.status).toBe('end'))
 
-    expect(await users.getOrSet({ userId: 1 }, () => ada)).toEqual(ada)
+    expect(await users.wrap({ userId: 1 }, () => ada)).toEqual(ada)
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Cache bypassed because Redis is not ready' }),
     )

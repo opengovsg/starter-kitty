@@ -15,11 +15,11 @@ export interface Cache {
 export interface CacheEntity<K extends string, V> {
     delete(id: CacheId<K>): Promise<void>;
     get(id: CacheId<K>): Promise<V | undefined>;
-    getOrSet(id: CacheId<K>, load: () => V | Promise<V>, options?: CacheWriteOptions): Promise<V>;
     invalidate(id?: Partial<CacheId<K>>): Promise<void>;
     key(id: CacheId<K>): string;
     readonly name: string;
     set(id: CacheId<K>, value: V, options?: CacheWriteOptions): Promise<void>;
+    wrap(id: CacheId<K>, load: () => V | Promise<V>, options?: CacheWriteOptions): Promise<V>;
 }
 
 // @public

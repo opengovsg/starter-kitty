@@ -59,7 +59,7 @@ infer some type arguments while accepting others.
 
 ### Probabilistic early expiration, computed by the caller
 
-`getOrSet` implements XFetch (Vattani, Chierichetti and Lowenstein, 2015).
+`wrap` implements XFetch (Vattani, Chierichetti and Lowenstein, 2015).
 Each entry is stored in an envelope with its expiry time and the duration of
 its last load. A read refreshes early when
 `now - loadDuration * beta * ln(random()) >= expiresAt`.
@@ -76,7 +76,7 @@ The alternatives considered were:
 XFetch needs neither coordination nor extra Redis commands, and is optimal
 among strategies that do not coordinate. The refreshing caller waits for the
 loader, as in the paper. If that loader fails, the entry has not expired
-yet, so `getOrSet` logs a warning and returns it.
+yet, so `wrap` logs a warning and returns it.
 
 `beta` defaults to `1`, is configurable per entity, and `0` disables early
 refresh.
@@ -84,7 +84,7 @@ refresh.
 ### Concurrent loads in one process are shared
 
 XFetch spreads refreshes of an entry that exists. It does nothing for a cold
-miss, where every concurrent caller finds nothing. `getOrSet` keeps a map of
+miss, where every concurrent caller finds nothing. `wrap` keeps a map of
 loads in progress by key, so callers in one process share one load. Cold
 misses across replicas still load once per replica, which is bounded by the
 number of replicas.
@@ -96,8 +96,8 @@ to a future ADR. The README tells callers to commit before invalidating.
 ### Reads and writes fail open, deletions fail loudly
 
 A cache must not take the app down with Redis. `get` returns `undefined`,
-`set` does nothing and `getOrSet` calls the loader when Redis fails, each
-with a warning. When a read fails, `getOrSet` does not attempt the write.
+`set` does nothing and `wrap` calls the loader when Redis fails, each
+with a warning. When a read fails, `wrap` does not attempt the write.
 
 `delete` and `invalidate` log an error and rethrow, unlike both approaches
 above. A deletion that silently fails leaves a stale entry being

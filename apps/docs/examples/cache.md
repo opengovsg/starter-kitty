@@ -51,12 +51,12 @@ suitable for tests and local development.
 ## Reading through the cache
 
 ```javascript
-const user = await userCache.getOrSet({ orgId, userId }, () => db.user.findUniqueOrThrow({ where: { id: userId } }))
+const user = await userCache.wrap({ orgId, userId }, () => db.user.findUniqueOrThrow({ where: { id: userId } }))
 
-const flags = await flagsCache.getOrSet({}, () => loadFlags())
+const flags = await flagsCache.wrap({}, () => loadFlags())
 ```
 
-`getOrSet` returns the cached value, or calls the loader and caches its result.
+`wrap` returns the cached value, or calls the loader and caches its result.
 Shortly before an entry expires, a call may refresh it early. The chance rises
 as expiry nears and with how long the loader took last time, which spreads
 refreshes out instead of letting every caller reload at the moment of expiry.
@@ -66,7 +66,7 @@ A missing attribute, an unknown attribute, or a loader that returns the wrong
 type is a compile error:
 
 ```javascript
-await userCache.getOrSet({ orgId }, loadUser) // error: userId is missing
+await userCache.wrap({ orgId }, loadUser) // error: userId is missing
 await userCache.set({ orgId, userId }, { id: 1 }) // error: not a user
 ```
 

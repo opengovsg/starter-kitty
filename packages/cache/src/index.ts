@@ -6,7 +6,7 @@
  * entity: the key attributes and value type of one kind of cached value, so
  * reads, writes and invalidation are checked by the compiler.
  *
- * {@link CacheEntity.getOrSet} reads through the cache and refreshes entries
+ * {@link CacheEntity.wrap} reads through the cache and refreshes entries
  * probabilistically before they expire, so an expiring entry does not send
  * every caller to the source at once.
  *
