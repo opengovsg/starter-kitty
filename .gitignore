@@ -27,6 +27,8 @@ out/
 build
 dist
 cache
+# The caching package is source, not a build output.
+!/packages/cache
 temp/
 tsdoc-metadata.json
 
