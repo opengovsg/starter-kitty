@@ -35,27 +35,24 @@ const UNCHECKED = Object.freeze({}) as UncheckedSchema<never>
  */
 export const unchecked = <V>(): UncheckedSchema<V> => UNCHECKED
 
-/**
- * What is stored in Redis for one entry. Field names are short because every
- * entry carries them.
- */
+/** What is stored in Redis for one entry. */
 interface Envelope {
   /** The cached value. */
-  v: unknown
+  value: unknown
   /** When the entry expires, in epoch milliseconds. */
-  e: number
+  expiresAt: number
   /** How long the value took to load, in milliseconds. */
-  d: number
+  loadMs: number
 }
 
 const isEnvelope = (input: unknown): input is Envelope =>
   typeof input === 'object' &&
   input !== null &&
-  'v' in input &&
-  'e' in input &&
-  'd' in input &&
-  typeof input.e === 'number' &&
-  typeof input.d === 'number'
+  'value' in input &&
+  'expiresAt' in input &&
+  'loadMs' in input &&
+  typeof input.expiresAt === 'number' &&
+  typeof input.loadMs === 'number'
 
 const isSchema = <V>(value: CacheSchema<V>): value is StandardSchemaV1<V> => '~standard' in value
 
@@ -175,9 +172,9 @@ export const createCache = (options: CreateCacheOptions): Cache => {
         return { status: 'miss' }
       }
 
-      const validated = await validate(envelope.v)
+      const validated = await validate(envelope.value)
       if (!validated.ok) return { status: 'miss' }
-      return { status: 'hit', value: validated.value, expiresAt: envelope.e, loadMs: envelope.d }
+      return { status: 'hit', value: validated.value, expiresAt: envelope.expiresAt, loadMs: envelope.loadMs }
     }
 
     const write = async (redis: RedisClient, key: string, value: V, ttl: number, loadMs: number): Promise<void> => {
@@ -185,7 +182,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
       if (value === undefined) return
       const ttlMs = ttl * 1000
       try {
-        const envelope: Envelope = { v: value, e: Date.now() + ttlMs, d: loadMs }
+        const envelope: Envelope = { value, expiresAt: Date.now() + ttlMs, loadMs }
         await redis.set(key, serializer.stringify(envelope), 'PX', ttlMs)
       } catch (error) {
         logger.warn({ message: 'Cache write failed', context, error })

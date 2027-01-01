@@ -257,7 +257,7 @@ describe('schema validation', () => {
   it('treats a stored value of the wrong shape as a miss and reloads it', async () => {
     const { redis, logger, cache } = setup()
     const users = cache.define({ name: 'checked', key: ['userId'], schema, ttl: 60 })
-    await redis.set('cache:checked:1', JSON.stringify({ v: { id: 1 }, e: Date.now() + 60_000, d: 0 }))
+    await redis.set('cache:checked:1', JSON.stringify({ value: { id: 1 }, expiresAt: Date.now() + 60_000, loadMs: 0 }))
 
     expect(await users.get({ userId: 1 })).toBeUndefined()
     expect(await users.wrap({ userId: 1 }, () => ada)).toEqual(ada)
