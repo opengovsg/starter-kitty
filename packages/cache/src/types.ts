@@ -96,7 +96,7 @@ declare const uncheckedBrand: unique symbol
  *
  * @public
  */
-export interface UncheckedValue<V> {
+export interface UncheckedSchema<V> {
   readonly [uncheckedBrand]: V
 }
 
@@ -107,7 +107,7 @@ export interface UncheckedValue<V> {
  *
  * @public
  */
-export type CacheValue<V> = StandardSchemaV1<V> | UncheckedValue<V>
+export type CacheSchema<V> = StandardSchemaV1<V> | UncheckedSchema<V>
 
 /**
  * Resolves to `K` when every key attribute is a distinct string literal, and
@@ -141,7 +141,7 @@ export interface CacheEntityOptions<K extends readonly string[], V> {
    * The type of the entity's values: a Standard Schema, such as a zod
    * schema, or {@link unchecked}.
    */
-  value: CacheValue<V>
+  schema: CacheSchema<V>
   /**
    * Seconds an entry lives for, in place of the cache's
    * {@link CreateCacheOptions.ttl | ttl}. At least 1; fractions are rounded

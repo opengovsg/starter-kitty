@@ -29,7 +29,7 @@ This ADR records the design decisions behind its API.
 
 ### An entity fixes the key attributes and the value type together
 
-`cache.define({ name, key, value, ttl })` returns an entity whose methods
+`cache.define({ name, key, schema })` returns an entity whose methods
 take an ID with exactly the declared attributes and a value of the declared
 type. `key` is an ordered tuple of attribute names, as in the first
 approach, because an ordered tuple gives a deterministic key layout and lets
@@ -40,10 +40,10 @@ entity's value.
 A cache rejects a second entity with the same name. Two definitions that
 shared a name would share keys while possibly disagreeing on the value type.
 
-### `value` is a Standard Schema or an explicit `unchecked<T>()`
+### `schema` is a Standard Schema or an explicit `unchecked<T>()`
 
 A type parameter alone would be a promise the compiler cannot check, since
-Redis may hold entries written by an older release. `value` therefore takes
+Redis may hold entries written by an older release. `schema` therefore takes
 either a [Standard Schema](https://standardschema.dev), against which every
 value read from Redis is validated, or `unchecked<T>()`, which declares the
 type and makes the absence of validation visible at the definition.

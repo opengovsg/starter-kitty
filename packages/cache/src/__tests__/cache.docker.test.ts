@@ -70,7 +70,7 @@ describe('cache against a real Redis', () => {
 
     it('round-trips a value and sets its expiry', async () => {
       const { cache, logger } = setup()
-      const users = cache.define({ name: 'user', key: ['orgId', 'userId'], value: unchecked<User>(), ttl: 60 })
+      const users = cache.define({ name: 'user', key: ['orgId', 'userId'], schema: unchecked<User>(), ttl: 60 })
       const id = { orgId: 'acme', userId: 1 }
 
       await users.set(id, ada)
@@ -84,7 +84,7 @@ describe('cache against a real Redis', () => {
 
     it('lets Redis expire an entry', async () => {
       const { cache } = setup()
-      const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 1 })
+      const users = cache.define({ name: 'user', key: ['userId'], schema: unchecked<User>(), ttl: 1 })
 
       await users.set({ userId: 1 }, ada)
       await expect.poll(() => users.get({ userId: 1 }), { timeout: 5_000 }).toBeUndefined()
@@ -95,7 +95,7 @@ describe('cache against a real Redis', () => {
       const users = cache.define({
         name: 'user',
         key: ['userId'],
-        value: z.object({ id: z.string(), name: z.string() }),
+        schema: z.object({ id: z.string(), name: z.string() }),
         ttl: 60,
         beta: 0,
       })
@@ -108,8 +108,8 @@ describe('cache against a real Redis', () => {
 
     it('invalidates by partial key across more keys than one scan page', async () => {
       const { cache, prefix } = setup()
-      const users = cache.define({ name: 'user', key: ['orgId', 'userId'], value: unchecked<User>(), ttl: 60 })
-      const other = cache.define({ name: 'users', key: ['id'], value: unchecked<string>(), ttl: 60 })
+      const users = cache.define({ name: 'user', key: ['orgId', 'userId'], schema: unchecked<User>(), ttl: 60 })
+      const other = cache.define({ name: 'users', key: ['id'], schema: unchecked<string>(), ttl: 60 })
 
       await Promise.all(Array.from({ length: 250 }, (_, userId) => users.set({ orgId: 'acme', userId }, ada)))
       await users.set({ orgId: 'globex', userId: 1 }, ada)
@@ -128,7 +128,7 @@ describe('cache against a real Redis', () => {
 
     it('deletes one entry', async () => {
       const { cache } = setup()
-      const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
+      const users = cache.define({ name: 'user', key: ['userId'], schema: unchecked<User>(), ttl: 60 })
 
       await users.set({ userId: 1 }, ada)
       await users.delete({ userId: 1 })
@@ -141,7 +141,7 @@ describe('cache against a real Redis', () => {
     const client = IOREDIS_VERSIONS[0]!.createClient(connection)
     await client.ping()
     const cache = createCache({ client, logger, ttl: 300, prefix: `test-${randomUUID()}` })
-    const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
+    const users = cache.define({ name: 'user', key: ['userId'], schema: unchecked<User>(), ttl: 60 })
 
     client.disconnect()
     await vi.waitFor(() => expect(client.status).toBe('end'))

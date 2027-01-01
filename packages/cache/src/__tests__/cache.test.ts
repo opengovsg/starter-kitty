@@ -25,7 +25,7 @@ const setup = (options: { beta?: number; ttl?: number } = {}) => {
   const users = cache.define({
     name: 'user',
     key: ['orgId', 'userId'],
-    value: unchecked<User>(),
+    schema: unchecked<User>(),
     ttl: options.ttl ?? 60,
     beta: options.beta,
   })
@@ -56,7 +56,7 @@ describe('createCache', () => {
   it('logs once and caches nothing when no client is given', async () => {
     const logger = createLoggerStub()
     const cache = createCache({ logger, ttl: 60 })
-    const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
+    const users = cache.define({ name: 'user', key: ['userId'], schema: unchecked<User>(), ttl: 60 })
     const load = vi.fn(() => ada)
 
     expect(logger.error).toHaveBeenCalledTimes(1)
@@ -74,39 +74,39 @@ describe('createCache', () => {
 describe('define', () => {
   it('rejects a second entity with the same name', () => {
     const { cache } = setup()
-    expect(() => cache.define({ name: 'user', key: ['id'], value: unchecked<string>(), ttl: 60 })).toThrow(
+    expect(() => cache.define({ name: 'user', key: ['id'], schema: unchecked<string>(), ttl: 60 })).toThrow(
       /already defined/,
     )
   })
 
   it.each(['user:profile', 'user*', ''])('rejects the name %j', name => {
     const { cache } = setup()
-    expect(() => cache.define({ name, key: [], value: unchecked<string>(), ttl: 60 })).toThrow(TypeError)
+    expect(() => cache.define({ name, key: [], schema: unchecked<string>(), ttl: 60 })).toThrow(TypeError)
   })
 
   it('rejects repeated key attributes', () => {
     const { cache } = setup()
-    expect(() => cache.define({ name: 'pair', key: ['id', 'id'], value: unchecked<string>(), ttl: 60 })).toThrow(
+    expect(() => cache.define({ name: 'pair', key: ['id', 'id'], schema: unchecked<string>(), ttl: 60 })).toThrow(
       /repeated/,
     )
   })
 
   it.each([0, -1, Number.NaN, Infinity])('rejects a ttl of %s', ttl => {
     const { cache } = setup()
-    expect(() => cache.define({ name: 'short', key: [], value: unchecked<string>(), ttl })).toThrow(RangeError)
+    expect(() => cache.define({ name: 'short', key: [], schema: unchecked<string>(), ttl })).toThrow(RangeError)
   })
 
   it('rejects a negative beta', () => {
     const { cache } = setup()
-    expect(() => cache.define({ name: 'eager', key: [], value: unchecked<string>(), ttl: 60, beta: -1 })).toThrow(
+    expect(() => cache.define({ name: 'eager', key: [], schema: unchecked<string>(), ttl: 60, beta: -1 })).toThrow(
       RangeError,
     )
   })
 
   it('does not reserve the name when the definition is invalid', () => {
     const { cache } = setup()
-    expect(() => cache.define({ name: 'retry', key: [], value: unchecked<string>(), ttl: 0 })).toThrow(RangeError)
-    expect(() => cache.define({ name: 'retry', key: [], value: unchecked<string>(), ttl: 60 })).not.toThrow()
+    expect(() => cache.define({ name: 'retry', key: [], schema: unchecked<string>(), ttl: 0 })).toThrow(RangeError)
+    expect(() => cache.define({ name: 'retry', key: [], schema: unchecked<string>(), ttl: 60 })).not.toThrow()
   })
 })
 
@@ -134,8 +134,8 @@ describe('get and set', () => {
   it('uses the cache default ttl for an entity without its own', async () => {
     const redis = new FakeRedis()
     const cache = createCache({ client: redis.asClient(), logger: createLoggerStub(), ttl: 30 })
-    const inherits = cache.define({ name: 'inherits', key: ['id'], value: unchecked<string>() })
-    const overrides = cache.define({ name: 'overrides', key: ['id'], value: unchecked<string>(), ttl: 90 })
+    const inherits = cache.define({ name: 'inherits', key: ['id'], schema: unchecked<string>() })
+    const overrides = cache.define({ name: 'overrides', key: ['id'], schema: unchecked<string>(), ttl: 90 })
 
     await inherits.set({ id: 1 }, 'a')
     await overrides.set({ id: 1 }, 'b')
@@ -164,7 +164,7 @@ describe('get and set', () => {
 
   it('caches null but never undefined', async () => {
     const { redis, cache } = setup()
-    const maybe = cache.define({ name: 'maybe', key: ['id'], value: unchecked<User | null | undefined>(), ttl: 60 })
+    const maybe = cache.define({ name: 'maybe', key: ['id'], schema: unchecked<User | null | undefined>(), ttl: 60 })
 
     await maybe.set({ id: 1 }, null)
     expect(await maybe.get({ id: 1 })).toBeNull()
@@ -186,7 +186,7 @@ describe('get and set', () => {
       prefix: 'app:cache',
       serializer,
     })
-    const users = cache.define({ name: 'user', key: ['userId'], value: unchecked<User>(), ttl: 60 })
+    const users = cache.define({ name: 'user', key: ['userId'], schema: unchecked<User>(), ttl: 60 })
 
     await users.set({ userId: 1 }, ada)
     expect(redis.store.get('app:cache:user:1')?.value.startsWith('v1|')).toBe(true)
@@ -249,14 +249,14 @@ describe('schema validation', () => {
 
   it('returns values that match the schema', async () => {
     const { cache } = setup()
-    const users = cache.define({ name: 'checked', key: ['userId'], value: schema, ttl: 60 })
+    const users = cache.define({ name: 'checked', key: ['userId'], schema, ttl: 60 })
     await users.set({ userId: 1 }, ada)
     expect(await users.get({ userId: 1 })).toEqual(ada)
   })
 
   it('treats a stored value of the wrong shape as a miss and reloads it', async () => {
     const { redis, logger, cache } = setup()
-    const users = cache.define({ name: 'checked', key: ['userId'], value: schema, ttl: 60 })
+    const users = cache.define({ name: 'checked', key: ['userId'], schema, ttl: 60 })
     await redis.set('cache:checked:1', JSON.stringify({ v: { id: 1 }, e: Date.now() + 60_000, d: 0 }))
 
     expect(await users.get({ userId: 1 })).toBeUndefined()
@@ -270,7 +270,7 @@ describe('schema validation', () => {
     const sessions = cache.define({
       name: 'session',
       key: ['id'],
-      value: z.object({ expiresAt: z.coerce.date() }),
+      schema: z.object({ expiresAt: z.coerce.date() }),
       ttl: 60,
     })
     const expiresAt = new Date('2027-06-01T00:00:00Z')
@@ -322,7 +322,7 @@ describe('wrap', () => {
 
   it('does not store undefined', async () => {
     const { redis, cache } = setup()
-    const maybe = cache.define({ name: 'maybe', key: ['id'], value: unchecked<User | undefined>(), ttl: 60 })
+    const maybe = cache.define({ name: 'maybe', key: ['id'], schema: unchecked<User | undefined>(), ttl: 60 })
     const load = vi.fn(() => undefined)
 
     expect(await maybe.wrap({ id: 1 }, load)).toBeUndefined()
@@ -482,7 +482,7 @@ describe('delete and invalidate', () => {
 
   it('deletes every entry of the entity, and nothing else, when called with no attributes', async () => {
     const { redis, cache, users } = await seed()
-    const teams = cache.define({ name: 'users', key: ['id'], value: unchecked<string>(), ttl: 60 })
+    const teams = cache.define({ name: 'users', key: ['id'], schema: unchecked<string>(), ttl: 60 })
     await teams.set({ id: 1 }, 'kept')
 
     await users.invalidate()

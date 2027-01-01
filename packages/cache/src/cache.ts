@@ -5,12 +5,12 @@ import type {
   CacheEntity,
   CacheEntityOptions,
   CacheId,
-  CacheValue,
+  CacheSchema,
   CacheWriteOptions,
   CreateCacheOptions,
   RedisClient,
   Serializer,
-  UncheckedValue,
+  UncheckedSchema,
 } from './types.js'
 
 const DEFAULT_PREFIX = 'cache'
@@ -20,7 +20,7 @@ const SCAN_COUNT = 100
 const PREFIX_PATTERN = /^[\w.:-]+$/
 const NAME_PATTERN = /^[\w.-]+$/
 
-const UNCHECKED = Object.freeze({}) as UncheckedValue<never>
+const UNCHECKED = Object.freeze({}) as UncheckedSchema<never>
 
 /**
  * Declares an entity's value type without validating what is read from
@@ -33,7 +33,7 @@ const UNCHECKED = Object.freeze({}) as UncheckedValue<never>
  *
  * @public
  */
-export const unchecked = <V>(): UncheckedValue<V> => UNCHECKED
+export const unchecked = <V>(): UncheckedSchema<V> => UNCHECKED
 
 /**
  * What is stored in Redis for one entry. Field names are short because every
@@ -57,7 +57,7 @@ const isEnvelope = (input: unknown): input is Envelope =>
   typeof input.e === 'number' &&
   typeof input.d === 'number'
 
-const isSchema = <V>(value: CacheValue<V>): value is StandardSchemaV1<V> => '~standard' in value
+const isSchema = <V>(value: CacheSchema<V>): value is StandardSchemaV1<V> => '~standard' in value
 
 const toTtl = (owner: string, ttl: number): number => {
   if (!Number.isFinite(ttl) || ttl < 1) {
@@ -115,7 +115,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
   const define = <const K extends readonly string[], V>(
     definition: CacheEntityOptions<K, V>,
   ): CacheEntity<K[number], V> => {
-    const { name, value: valueType } = definition
+    const { name, schema } = definition
     // `LiteralKey` only narrows what callers may pass; at runtime it is the array.
     const attributes = definition.key as readonly string[]
     const beta = definition.beta ?? DEFAULT_BETA
@@ -141,8 +141,8 @@ export const createCache = (options: CreateCacheOptions): Cache => {
 
     const validate = async (input: unknown): Promise<{ ok: true; value: V } | { ok: false }> => {
       // Without a schema the declared type is trusted.
-      if (!isSchema(valueType)) return { ok: true, value: input as V }
-      const result = await valueType['~standard'].validate(input)
+      if (!isSchema(schema)) return { ok: true, value: input as V }
+      const result = await schema['~standard'].validate(input)
       if (result.issues) {
         logger.warn({
           message: 'Cached value failed validation and was treated as a miss',

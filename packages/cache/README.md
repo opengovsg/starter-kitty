@@ -32,26 +32,26 @@ const cache = createCache({ client: redis, logger, ttl: 300 })
 export const userCache = cache.define({
   name: 'user',
   key: ['orgId', 'userId'],
-  value: z.object({ id: z.string(), name: z.string() }),
+  schema: z.object({ id: z.string(), name: z.string() }),
 })
 
 export const flagsCache = cache.define({
   name: 'feature-flags',
   key: [],
-  value: unchecked<Record<string, boolean>>(),
+  schema: unchecked<Record<string, boolean>>(),
   ttl: 60,
 })
 ```
 
 An entity has these fields:
 
-| Field   | Meaning                                                                                                         |
-| ------- | --------------------------------------------------------------------------------------------------------------- |
-| `name`  | Unique within the cache, and part of every key. Letters, digits, `_`, `.` and `-`.                              |
-| `key`   | The ordered attribute names that identify one entry. Use `[]` for an entity with a single entry.                |
-| `value` | The value type: a schema, or `unchecked<T>()`. See [Value types](#value-types).                                 |
-| `ttl`   | Optional. Seconds an entry lives for, in place of the cache's `ttl`. At least 1. See [Expiry](#expiry).         |
-| `beta`  | Optional. How eagerly entries are refreshed before they expire. See [Early refresh](#early-refresh). Default 1. |
+| Field    | Meaning                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------- |
+| `name`   | Unique within the cache, and part of every key. Letters, digits, `_`, `.` and `-`.                              |
+| `key`    | The ordered attribute names that identify one entry. Use `[]` for an entity with a single entry.                |
+| `schema` | The value type: a schema, or `unchecked<T>()`. See [Value types](#value-types).                                 |
+| `ttl`    | Optional. Seconds an entry lives for, in place of the cache's `ttl`. At least 1. See [Expiry](#expiry).         |
+| `beta`   | Optional. How eagerly entries are refreshed before they expire. See [Early refresh](#early-refresh). Default 1. |
 
 ### Expiry
 
@@ -118,7 +118,7 @@ If you invalidate after a write to your database, commit the write first, then i
 
 ## Value types
 
-`value` decides what type the entity's values have, and whether values read from Redis are checked.
+`schema` decides what type the entity's values have, and whether values read from Redis are checked.
 
 **A schema** validates every value read from Redis.
 Any [Standard Schema](https://standardschema.dev) works, which includes zod, Valibot and ArkType.

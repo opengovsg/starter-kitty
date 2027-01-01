@@ -33,14 +33,14 @@ const cache = createCache({ client: redis, logger, ttl: 300 })
 export const userCache = cache.define({
   name: 'user',
   key: ['orgId', 'userId'],
-  value: z.object({ id: z.string(), name: z.string() }),
+  schema: z.object({ id: z.string(), name: z.string() }),
 })
 
 // Without a schema, declare the type with `unchecked`.
 export const flagsCache = cache.define({
   name: 'feature-flags',
   key: [],
-  value: unchecked<Record<string, boolean>>(),
+  schema: unchecked<Record<string, boolean>>(),
   ttl: 60, // in place of the cache's 300 seconds
 })
 ```
