@@ -204,7 +204,7 @@ export interface CacheEntity<K extends string, V> {
    */
   invalidate(id?: Partial<CacheId<K>>): Promise<void>
   /** The Redis key an entry is stored under. */
-  keyOf(id: CacheId<K>): string
+  key(id: CacheId<K>): string
 }
 
 /**

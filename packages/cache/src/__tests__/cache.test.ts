@@ -112,7 +112,7 @@ describe('get and set', () => {
     await users.set(id, ada)
 
     expect(redis.keys()).toEqual(['cache:user:acme:1'])
-    expect(users.keyOf(id)).toBe('cache:user:acme:1')
+    expect(users.key(id)).toBe('cache:user:acme:1')
     expect(await users.get(id)).toEqual(ada)
     expect(await users.get({ orgId: 'acme', userId: 2 })).toBeUndefined()
   })

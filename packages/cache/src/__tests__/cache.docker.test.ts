@@ -76,7 +76,7 @@ describe('cache against a real Redis', () => {
       await users.set(id, ada)
 
       expect(await users.get(id)).toEqual(ada)
-      const ttlMs = await client.pttl(users.keyOf(id))
+      const ttlMs = await client.pttl(users.key(id))
       expect(ttlMs).toBeGreaterThan(55_000)
       expect(ttlMs).toBeLessThanOrEqual(60_000)
       expect(logger.warn).not.toHaveBeenCalled()

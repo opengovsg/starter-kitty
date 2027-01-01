@@ -226,7 +226,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
 
     return {
       name,
-      keyOf,
+      key: keyOf,
 
       async get(id) {
         const key = keyOf(id)

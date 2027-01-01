@@ -76,7 +76,7 @@ await userCache.get({ orgId, userId }) // the value, or undefined on a miss
 await userCache.set({ orgId, userId }, user)
 await userCache.set({ orgId, userId }, user, { ttl: 30 }) // a ttl for this entry only
 await userCache.delete({ orgId, userId })
-userCache.keyOf({ orgId, userId }) // 'cache:user:<orgId>:<userId>'
+userCache.key({ orgId, userId }) // 'cache:user:<orgId>:<userId>'
 ```
 
 `null` is cached like any other value, so you can cache "not found".

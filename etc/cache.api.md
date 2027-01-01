@@ -17,7 +17,7 @@ export interface CacheEntity<K extends string, V> {
     get(id: CacheId<K>): Promise<V | undefined>;
     getOrSet(id: CacheId<K>, load: () => V | Promise<V>, options?: CacheWriteOptions): Promise<V>;
     invalidate(id?: Partial<CacheId<K>>): Promise<void>;
-    keyOf(id: CacheId<K>): string;
+    key(id: CacheId<K>): string;
     readonly name: string;
     set(id: CacheId<K>, value: V, options?: CacheWriteOptions): Promise<void>;
 }
@@ -47,11 +47,8 @@ export interface CacheWriteOptions {
     ttl?: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "CreateCacheOptions_2" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "Cache_2" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const createCache: (options: CreateCacheOptions_2) => Cache_2;
+export const createCache: (options: CreateCacheOptions) => Cache;
 
 // @public
 export interface CreateCacheOptions {
@@ -115,15 +112,13 @@ export type StandardSchemaV1Result<Output> = {
     }>;
 };
 
-// Warning: (ae-forgotten-export) The symbol "UncheckedValue_2" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const unchecked: <V>() => UncheckedValue_2<V>;
+export const unchecked: <V>() => UncheckedValue<V>;
 
 // @public
 export interface UncheckedValue<V> {
     // (undocumented)
-    readonly [uncheckedBrand_2]: V;
+    readonly [uncheckedBrand]: V;
 }
 
 ```
