@@ -24,7 +24,7 @@ interface Envelope {
   /** When the entry expires, in epoch milliseconds. */
   expiry: number
   /** How long the value took to load, in milliseconds. */
-  cost: number
+  duration: number
 }
 
 const isEnvelope = (input: unknown): input is Envelope =>
@@ -32,9 +32,9 @@ const isEnvelope = (input: unknown): input is Envelope =>
   input !== null &&
   'value' in input &&
   'expiry' in input &&
-  'cost' in input &&
+  'duration' in input &&
   typeof input.expiry === 'number' &&
-  typeof input.cost === 'number'
+  typeof input.duration === 'number'
 
 const toTtl = (owner: string, ttl: number): number => {
   if (!Number.isFinite(ttl) || ttl < 1) {
@@ -44,7 +44,7 @@ const toTtl = (owner: string, ttl: number): number => {
 }
 
 type ReadResult<V> =
-  | { status: 'hit'; value: V; expiry: number; cost: number }
+  | { status: 'hit'; value: V; expiry: number; duration: number }
   | { status: 'miss' }
   /** Redis could not be read, so it should not be written to either. */
   | { status: 'unavailable' }
@@ -152,15 +152,15 @@ export const createCache = (options: CreateCacheOptions): Cache => {
 
       const validated = await validate(envelope.value)
       if (!validated.ok) return { status: 'miss' }
-      return { status: 'hit', value: validated.value, expiry: envelope.expiry, cost: envelope.cost }
+      return { status: 'hit', value: validated.value, expiry: envelope.expiry, duration: envelope.duration }
     }
 
-    const write = async (redis: RedisClient, key: string, value: V, ttl: number, cost: number): Promise<void> => {
+    const write = async (redis: RedisClient, key: string, value: V, ttl: number, duration: number): Promise<void> => {
       // JSON has no `undefined`, so it could not be told apart from a miss.
       if (value === undefined) return
       const ttlMs = ttl * 1000
       try {
-        const envelope: Envelope = { value, expiry: Date.now() + ttlMs, cost }
+        const envelope: Envelope = { value, expiry: Date.now() + ttlMs, duration }
         await redis.set(key, serializer.stringify(envelope), 'PX', ttlMs)
       } catch (error) {
         logger.warn({ message: 'Cache write failed', context, error })
@@ -173,10 +173,10 @@ export const createCache = (options: CreateCacheOptions): Cache => {
      * long the value takes to load, so slow loads begin refreshing sooner
      * and callers rarely pick the same moment.
      */
-    const isDueForRefresh = (expiry: number, cost: number): boolean => {
+    const isDueForRefresh = (expiry: number, duration: number): boolean => {
       if (beta === 0) return false
       // `Math.random()` can return 0, whose logarithm is -Infinity: refresh.
-      return Date.now() - cost * beta * Math.log(Math.random()) >= expiry
+      return Date.now() - duration * beta * Math.log(Math.random()) >= expiry
     }
 
     const loadAndStore = (
@@ -230,7 +230,7 @@ export const createCache = (options: CreateCacheOptions): Cache => {
         const cached = await read(redis, key)
         if (cached.status === 'unavailable') return loadAndStore(key, load, ttl, null)
         if (cached.status === 'miss') return loadAndStore(key, load, ttl, redis)
-        if (!isDueForRefresh(cached.expiry, cached.cost)) return cached.value
+        if (!isDueForRefresh(cached.expiry, cached.duration)) return cached.value
 
         try {
           return await loadAndStore(key, load, ttl, redis)

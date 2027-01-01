@@ -59,9 +59,9 @@ escape hatch later would not break callers, but removing one would.
 ### Probabilistic early expiration, computed by the caller
 
 `wrap` implements XFetch (Vattani, Chierichetti and Lowenstein, 2015).
-Each entry is stored in an envelope with its `expiry` time and its `cost`,
-the duration of its last load. A read refreshes early when
-`now - cost * beta * ln(random()) >= expiry`.
+Each entry is stored in an envelope with its `expiry` time and its `duration`,
+how long its last load took. A read refreshes early when
+`now - duration * beta * ln(random()) >= expiry`.
 
 The alternatives considered were:
 
